@@ -4,17 +4,6 @@ using Microsoft.EntityFrameworkCore;
 
 namespace DatabaseFeeder.Tests;
 
-public sealed class SqlServerFactAttribute : FactAttribute
-{
-    public SqlServerFactAttribute()
-    {
-        if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("FEEDER_TEST_CONNECTION_STRING")))
-        {
-            Skip = "Set FEEDER_TEST_CONNECTION_STRING to a SQL Server connection with CREATE DATABASE permission.";
-        }
-    }
-}
-
 public sealed class SqlBulkWriterTests
 {
     [SqlServerFact]
@@ -38,7 +27,7 @@ public sealed class SqlBulkWriterTests
             var plan = GenerationPlan.Create(model, new(connection.InitialCatalog, [
                 new(order.Id, 1, new(customer.Id, "CustomerId")),
                 new(customer.Id, 1700)]));
-            var writer = new SqlBulkWriter(new Metadata(model, connection.ConnectionString));
+            var writer = new SqlBulkWriter(new StubFeederMetadata(model, connection.ConnectionString));
             long written = 0;
             await writer.WriteAsync(Guid.NewGuid(), connection.InitialCatalog, plan, n => written += n, CancellationToken.None);
 
@@ -65,11 +54,5 @@ public sealed class SqlBulkWriterTests
                 await context.Database.EnsureDeletedAsync();
             }
         }
-    }
-
-    private sealed record Metadata(FeederModel Model, string ConnectionString) : IFeederMetadata
-    {
-        public FeederModel GetModel() => Model;
-        public string GetConnectionString() => ConnectionString;
     }
 }

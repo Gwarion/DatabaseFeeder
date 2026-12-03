@@ -1,16 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
-using System.Text.Json.Serialization;
 
 namespace DatabaseFeeder;
-
-internal sealed record FeederModel(IReadOnlyList<EntityMetadata> Entities, IReadOnlyList<RelationshipMetadata> Relationships);
-internal sealed record RelationshipMetadata(string Entity, string ForeignKey, string ParentEntity);
-internal sealed record EntityMetadata(string Id, string Name, string Schema, string Table, IReadOnlyList<PropertyMetadata> Properties)
-{
-    [JsonIgnore] public bool HasUnsupportedMapping { get; init; }
-}
-internal sealed record PropertyMetadata(string Name, string Column, string Type, bool Nullable, bool Generated, bool PrimaryKey, string[] EnumValues, [property: JsonIgnore] IProperty Property);
 
 internal static class ModelInspector
 {

@@ -4,12 +4,6 @@ using Microsoft.Data.SqlClient;
 
 namespace DatabaseFeeder;
 
-internal interface IFeederMetadata
-{
-    FeederModel GetModel();
-    string GetConnectionString();
-}
-
 internal sealed class FeederMetadata<TContext>(IServiceScopeFactory scopes) : IFeederMetadata where TContext : DbContext
 {
     public FeederModel GetModel()

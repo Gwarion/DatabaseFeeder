@@ -1,7 +1,7 @@
 using DatabaseFeeder.Mock;
 using Microsoft.EntityFrameworkCore;
 
-namespace DatabaseFeeder.Sample;
+namespace DatabaseFeeder.WebApp.Initialization;
 
 internal static class SampleDatabase
 {

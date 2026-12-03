@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Http;
 
-namespace DatabaseFeeder;
+namespace DatabaseFeeder.WebApp.Endpoints;
 
 internal sealed class FeederRequestFilter : IEndpointFilter
 {

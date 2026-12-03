@@ -1,50 +1,7 @@
-using System.ComponentModel.DataAnnotations.Schema;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace DatabaseFeeder.Mock;
-
-public abstract class EntityBase
-{
-    [Column("GUID")]
-    public Guid Guid { get; set; }
-    public int InternalId { get; set; }
-    public DateTime CreatedAt { get; set; }
-}
-
-public sealed class Customer : EntityBase
-{
-    [Column("DisplayName")]
-    public string Name { get; set; } = "";
-    public ICollection<Order> Orders { get; set; } = [];
-}
-public enum OrderStatus
-{
-    Pending = 1,
-    Processing = 2,
-    Complete = 3
-}
-
-public sealed class Order : EntityBase
-{
-    public Guid CustomerId { get; set; }
-    public Customer Customer { get; set; } = null!;
-    public OrderStatus Status { get; set; }
-    public decimal Total { get; set; }
-}
-
-public sealed class Product : EntityBase
-{
-    public string Name { get; set; } = "";
-    public decimal Price { get; set; }
-}
-
-public sealed class OrderLine : EntityBase
-{
-    public Guid OrderId { get; set; }
-    public Guid ProductId { get; set; }
-    public int Quantity { get; set; }
-}
 
 public sealed class MockDbContext(DbContextOptions<MockDbContext> options) : DbContext(options)
 {

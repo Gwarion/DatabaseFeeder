@@ -5,7 +5,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../../src/DatabaseFeeder/DatabaseFeeder.csproj" />
-    <ProjectReference Include="../DatabaseFeeder.Mock/DatabaseFeeder.Mock.csproj" />
+    <ProjectReference Include="../DatabaseFeeder/DatabaseFeeder.csproj" />
+    <ProjectReference Include="../../samples/DatabaseFeeder.Mock/DatabaseFeeder.Mock.csproj" />
   </ItemGroup>
 </Project>

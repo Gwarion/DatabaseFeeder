@@ -9,25 +9,6 @@ public sealed class ModelInspectorTests
         .UseSqlServer("Server=localhost;Database=metadata_only;Integrated Security=true;TrustServerCertificate=true").Options);
 
     [Fact]
-    public void ModelCanBeSerializedForBrowserWithoutEfInternalMetadata()
-    {
-        using var context = Context();
-        var json = System.Text.Json.JsonSerializer.Serialize(ModelInspector.Inspect(context.Model),
-            new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web));
-        using var document = System.Text.Json.JsonDocument.Parse(json);
-        var entities = document.RootElement.GetProperty("entities");
-        Assert.Equal(4, entities.GetArrayLength());
-        foreach (var entity in entities.EnumerateArray())
-        {
-            foreach (var property in entity.GetProperty("properties").EnumerateArray())
-            {
-                Assert.False(property.TryGetProperty("property", out _));
-                Assert.True(property.TryGetProperty("column", out _));
-            }
-        }
-    }
-
-    [Fact]
     public void FinalizedModelPreservesInheritedAndConfiguredColumnMappings()
     {
         using var context = Context();

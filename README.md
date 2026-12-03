@@ -8,13 +8,13 @@ Local SQL Server data generation from your registered EF Core model. .NET 10 / E
 docker compose -f dev/compose.yaml up --build -d
 ```
 
-Open [localhost:5232](http://localhost:5232). The sample host creates its demonstration database. The reusable feeder only writes to existing schemas and tables.
+Open [localhost:5232](http://localhost:5232). The WebApp creates its demonstration database when sample initialization is enabled. The reusable feeder only writes to existing schemas and tables.
 
 For Kestrel with SQL Server in Docker:
 
 ```powershell
 docker compose -f dev/compose.yaml up -d sql
-dotnet run --project samples/DatabaseFeeder.Sample -- --Sample:InitializeDatabase=true
+dotnet run --project src/DatabaseFeeder.WebApp -- --Sample:InitializeDatabase=true
 ```
 
 Initialization is optional after the first start. SQL listens on `127.0.0.1,14333`. Sample credentials are in appsettings.json and Compose; `FEEDER_SQL_PASSWORD` overrides the Compose password. Match that value in the local host configuration when running Kestrel.
@@ -23,10 +23,13 @@ Initialization is optional after the first start. SQL listens on `127.0.0.1,1433
 
 ## Integrate
 
-Reference `src/DatabaseFeeder/DatabaseFeeder.csproj` and your model assembly from an ASP.NET Core host:
+Use `src/DatabaseFeeder.WebApp` as the local host. Replace its Mock project reference with your model assembly and replace the `MockDbContext` registration in `Program.cs` with your context. Remove the sample initialization block and `Initialization/SampleDatabase.cs` when using your own model.
+
+The host references `src/DatabaseFeeder/DatabaseFeeder.csproj` for database analysis and generation. Its startup is:
 
 ```csharp
 using DatabaseFeeder;
+using DatabaseFeeder.WebApp.Endpoints;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -38,6 +41,8 @@ builder.Services.AddDbContextPool<YourContext>(options =>
 builder.Services.AddDatabaseFeeder<YourContext>();
 
 var app = builder.Build();
+app.UseDefaultFiles();
+app.UseStaticFiles();
 app.MapDatabaseFeeder();
 app.Run();
 ```
@@ -55,9 +60,9 @@ All writable columns are randomized. GUID keys are generated client-side; identi
 
 ## Design
 
-One reusable project, with separate responsibilities for model inspection, generation planning, random-value factories, SQL schema validation, bulk insertion, and run coordination. The UI uses small native ES modules for table selection, relationship editing, and run progress; no frontend framework or build pipeline.
+`DatabaseFeeder` is a non-web class library organized by model inspection, generation, SQL access, and run coordination. `DatabaseFeeder.WebApp` owns HTTP endpoints, response models, static assets, and startup. The UI uses small native ES modules for table selection, relationship editing, and run progress; no frontend framework or build pipeline.
 
-The sample model and host are independent of the feeder. Docker files live under `dev/`. Only the sample host initializes a database.
+`samples/DatabaseFeeder.Mock` contains the separate demonstration context and entities. Docker files live under `dev/`. Only the WebApp's optional sample initialization creates a database.
 
 Bulk writes use table locks and bounded 5,000-row batches without EF tracking. All selected schemas are checked before insertion. There is no retry or overall transaction: completed batches remain, and a failed/cancelled active batch may be partially written. Progress counts acknowledged batches. Run history is in memory and is lost on restart.
 

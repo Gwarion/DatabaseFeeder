@@ -1,6 +1,7 @@
 using DatabaseFeeder;
 using DatabaseFeeder.Mock;
-using DatabaseFeeder.Sample;
+using DatabaseFeeder.WebApp.Endpoints;
+using DatabaseFeeder.WebApp.Initialization;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -12,6 +13,7 @@ if (string.IsNullOrWhiteSpace(connectionString))
 
 builder.Services.AddDbContextPool<MockDbContext>(options => options.UseSqlServer(connectionString));
 builder.Services.AddDatabaseFeeder<MockDbContext>();
+
 var app = builder.Build();
 
 if (builder.Configuration.GetValue<bool>("Sample:InitializeDatabase"))
@@ -19,5 +21,7 @@ if (builder.Configuration.GetValue<bool>("Sample:InitializeDatabase"))
     await SampleDatabase.InitializeAsync(app.Services);
 }
 
+app.UseDefaultFiles();
+app.UseStaticFiles();
 app.MapDatabaseFeeder();
 app.Run();

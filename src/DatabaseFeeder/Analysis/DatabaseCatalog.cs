@@ -2,7 +2,7 @@ using Microsoft.Data.SqlClient;
 
 namespace DatabaseFeeder;
 
-internal sealed class DatabaseCatalog(IFeederMetadata metadata)
+public sealed class DatabaseCatalog(IFeederMetadata metadata)
 {
     public async Task<string[]> GetDatabasesAsync(CancellationToken cancellationToken)
     {

@@ -1,10 +1,5 @@
 namespace DatabaseFeeder;
 
-internal sealed record RunRequest(string Database, List<TableRequest> Tables);
-internal sealed record TableRequest(string Entity, long RowCount, ParentRequest? Parent = null);
-internal sealed record ParentRequest(string Entity, string ForeignKey, int ChildrenPerParent = 3);
-internal sealed record PlannedTable(EntityMetadata Entity, TableRequest Request, long RowCount);
-
 internal static class GenerationPlan
 {
     public static IReadOnlyList<PlannedTable> Create(FeederModel model, RunRequest request)

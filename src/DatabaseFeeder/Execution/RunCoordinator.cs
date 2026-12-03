@@ -2,11 +2,7 @@ using Microsoft.Extensions.Hosting;
 
 namespace DatabaseFeeder;
 
-internal sealed record RunSnapshot(Guid Id, string Status, long RowsInserted, long TotalRows, string? Error, DateTimeOffset StartedAt, DateTimeOffset? FinishedAt);
-
-internal sealed class RunAlreadyActiveException() : InvalidOperationException("A run is already active. Wait for it to finish or cancel it.");
-
-internal sealed class RunCoordinator(IFeederMetadata metadata, DatabaseCatalog catalog, SqlBulkWriter writer, IHostApplicationLifetime lifetime) : IHostedService
+internal sealed class RunCoordinator(IFeederMetadata metadata, DatabaseCatalog catalog, SqlBulkWriter writer, IHostApplicationLifetime lifetime) : IRunCoordinator, IHostedService
 {
     private const int HistoryLimit = 20;
     private readonly object gate = new();
@@ -123,9 +119,4 @@ internal sealed class RunCoordinator(IFeederMetadata metadata, DatabaseCatalog c
         }
     }
 
-    private sealed class RunState(RunSnapshot snapshot, CancellationTokenSource cancellation)
-    {
-        public RunSnapshot Snapshot { get; set; } = snapshot;
-        public CancellationTokenSource Cancellation { get; } = cancellation;
-    }
 }

@@ -20,6 +20,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../../src/DatabaseFeeder/DatabaseFeeder.csproj" />
+    <ProjectReference Include="../../src/DatabaseFeeder.WebApp/DatabaseFeeder.WebApp.csproj" />
     <ProjectReference Include="../../samples/DatabaseFeeder.Mock/DatabaseFeeder.Mock.csproj" />
   </ItemGroup>
 
