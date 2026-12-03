@@ -18,11 +18,13 @@ public sealed class ModelInspectorTests
         var entities = document.RootElement.GetProperty("entities");
         Assert.Equal(4, entities.GetArrayLength());
         foreach (var entity in entities.EnumerateArray())
+        {
             foreach (var property in entity.GetProperty("properties").EnumerateArray())
             {
                 Assert.False(property.TryGetProperty("property", out _));
                 Assert.True(property.TryGetProperty("column", out _));
             }
+        }
     }
 
     [Fact]

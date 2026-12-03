@@ -12,7 +12,7 @@ $payload = @{
     database = $Database
     tables = @(
         @{ entity = $customer.id; rowCount = $Customers },
-        @{ entity = $order.id; rowCount = 0; values = @{ Status = "Pending" }; parent = @{ entity = $customer.id; foreignKey = "CustomerId"; childrenPerParent = 3 } }
+        @{ entity = $order.id; rowCount = 0; parent = @{ entity = $customer.id; foreignKey = "CustomerId"; childrenPerParent = 3 } }
     )
 } | ConvertTo-Json -Depth 6
 $run = Invoke-RestMethod "$BaseUrl/api/feeder/runs" -Method Post -ContentType application/json -Body $payload

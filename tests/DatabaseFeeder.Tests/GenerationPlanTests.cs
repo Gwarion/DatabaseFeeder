@@ -1,4 +1,3 @@
-using System.Text.Json;
 using DatabaseFeeder.Mock;
 using Microsoft.EntityFrameworkCore;
 
@@ -56,15 +55,50 @@ public sealed class GenerationPlanTests
     }
 
     [Fact]
-    public void FixedValuesCannotOverrideIdentityOrPrimaryKey()
+    public void MissingRequestDataIsRejected()
     {
         var model = Model();
-        var entity = model.Entities.Single(e => e.Name == "Customer");
-        foreach (var property in entity.Properties.Where(p => p.Generated || p.PrimaryKey))
-        {
-            Assert.Throws<ArgumentException>(() => GenerationPlan.Create(model,
-                new("target", [new(entity.Id, 1, new() { [property.Name] = JsonSerializer.SerializeToElement(1) })])));
-        }
+        Assert.ThrowsAny<ArgumentException>(() => GenerationPlan.Create(model, null!));
+        Assert.Throws<ArgumentException>(() => GenerationPlan.Create(model, new("", [new(model.Entities[0].Id, 1)])));
+        Assert.Throws<ArgumentException>(() => GenerationPlan.Create(model, new("target", null!)));
+        Assert.Throws<ArgumentException>(() => GenerationPlan.Create(model, new("target", [])));
+        Assert.Throws<ArgumentException>(() => GenerationPlan.Create(model, new("target", [null!])));
+    }
+
+    [Theory]
+    [InlineData("missing")]
+    [InlineData("Guid")]
+    [InlineData("InternalId")]
+    [InlineData("Status")]
+    public void ParentMappingRequiresWritableGuidForeignKey(string foreignKey)
+    {
+        var model = Model();
+        var customer = model.Entities.Single(e => e.Name == "Customer");
+        var order = model.Entities.Single(e => e.Name == "Order");
+        Assert.Throws<ArgumentException>(() => GenerationPlan.Create(model, new("target", [
+            new(customer.Id, 1), new(order.Id, 1, new(customer.Id, foreignKey))])));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public void NonPositiveChildrenPerParentIsRejected(int count)
+    {
+        var model = Model();
+        var customer = model.Entities.Single(e => e.Name == "Customer");
+        var order = model.Entities.Single(e => e.Name == "Order");
+        Assert.Throws<ArgumentException>(() => GenerationPlan.Create(model, new("target", [
+            new(customer.Id, 1), new(order.Id, 1, new(customer.Id, "CustomerId", count))])));
+    }
+
+    [Fact]
+    public void CyclicParentMappingsAreRejected()
+    {
+        var model = Model();
+        var order = model.Entities.Single(e => e.Name == "Order");
+        var line = model.Entities.Single(e => e.Name == "OrderLine");
+        Assert.Throws<ArgumentException>(() => GenerationPlan.Create(model, new("target", [
+            new(order.Id, 1, new(line.Id, "CustomerId")), new(line.Id, 1, new(order.Id, "OrderId"))])));
     }
 
     [Fact]
@@ -75,5 +109,13 @@ public sealed class GenerationPlanTests
         var child = model.Entities.Single(e => e.Name == "Order");
         Assert.Throws<OverflowException>(() => GenerationPlan.Create(model, new("target", [
             new(parent.Id, long.MaxValue), new(child.Id, 1, Parent: new(parent.Id, "CustomerId"))])));
+    }
+
+    [Fact]
+    public void TotalCountOverflowIsRejectedBeforeExecution()
+    {
+        var model = Model();
+        Assert.Throws<OverflowException>(() => GenerationPlan.Create(model, new("target", [
+            new(model.Entities[0].Id, long.MaxValue), new(model.Entities[1].Id, 1)])));
     }
 }

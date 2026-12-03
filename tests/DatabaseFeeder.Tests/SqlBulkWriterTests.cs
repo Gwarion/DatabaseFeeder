@@ -1,4 +1,3 @@
-using System.Text.Json;
 using DatabaseFeeder.Mock;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
@@ -10,7 +9,9 @@ public sealed class SqlServerFactAttribute : FactAttribute
     public SqlServerFactAttribute()
     {
         if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("FEEDER_TEST_CONNECTION_STRING")))
+        {
             Skip = "Set FEEDER_TEST_CONNECTION_STRING to a SQL Server connection with CREATE DATABASE permission.";
+        }
     }
 }
 
@@ -35,8 +36,8 @@ public sealed class SqlBulkWriterTests
             var customer = model.Entities.Single(e => e.Name == "Customer");
             var order = model.Entities.Single(e => e.Name == "Order");
             var plan = GenerationPlan.Create(model, new(connection.InitialCatalog, [
-                new(order.Id, 1, new() { ["Status"] = JsonSerializer.SerializeToElement("Complete") }, new(customer.Id, "CustomerId")),
-                new(customer.Id, 1700, new() { ["Name"] = JsonSerializer.SerializeToElement("fixed customer") })]));
+                new(order.Id, 1, new(customer.Id, "CustomerId")),
+                new(customer.Id, 1700)]));
             var writer = new SqlBulkWriter(new Metadata(model, connection.ConnectionString));
             long written = 0;
             await writer.WriteAsync(Guid.NewGuid(), connection.InitialCatalog, plan, n => written += n, CancellationToken.None);
@@ -44,8 +45,11 @@ public sealed class SqlBulkWriterTests
             Assert.Equal(6800, written);
             Assert.Equal(1700, await context.Customers.CountAsync());
             Assert.Equal(5100, await context.Orders.CountAsync());
-            Assert.Equal(1700, await context.Customers.CountAsync(c => c.Name == "fixed customer" && c.InternalId > 0));
-            Assert.Equal(5100, await context.Orders.CountAsync(o => o.Status == OrderStatus.Complete && o.InternalId > 0));
+            Assert.Equal(1700, await context.Customers.CountAsync(c => c.Name.Length > 0 && c.Name.Length <= 120 && c.InternalId > 0));
+            Assert.Equal(5100, await context.Orders.CountAsync(o => o.InternalId > 0));
+            var statuses = Enum.GetValues<OrderStatus>();
+            Assert.Equal(5100, await context.Orders.CountAsync(o => statuses.Contains(o.Status)));
+            Assert.All(await context.Orders.Select(o => o.Total).ToListAsync(), value => Assert.Equal(value, decimal.Round(value, 2)));
             Assert.Equal(5100, await context.Orders.Join(context.Customers, o => o.CustomerId, c => c.Guid, (o, c) => o.Guid).CountAsync());
             Assert.All(await context.Orders.GroupBy(o => o.CustomerId).Select(g => g.Count()).ToListAsync(), count => Assert.Equal(3, count));
 
@@ -56,7 +60,10 @@ public sealed class SqlBulkWriterTests
         }
         finally
         {
-            if (created) await context.Database.EnsureDeletedAsync();
+            if (created)
+            {
+                await context.Database.EnsureDeletedAsync();
+            }
         }
     }
 

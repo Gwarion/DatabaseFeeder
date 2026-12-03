@@ -1,31 +1,29 @@
 # DatabaseFeeder
 
-Local SQL Server data generation from an existing EF Core model. Targets .NET 10 / EF Core 10; .NET 9 is not currently supported.
+Local SQL Server data generation from your registered EF Core model. .NET 10 / EF Core 10.
 
-## Run the sample
-
-With Docker Desktop running Linux containers:
+## Run
 
 ```powershell
 docker compose -f dev/compose.yaml up --build -d
 ```
 
-Open http://localhost:5232. The sample host creates `DatabaseFeederSample` and its `sample` schema. The reusable feeder never creates databases, schemas, or tables.
+Open [localhost:5232](http://localhost:5232). The sample host creates its demonstration database. The reusable feeder only writes to existing schemas and tables.
 
-To run the web host directly with only SQL Server in Docker:
+For Kestrel with SQL Server in Docker:
 
 ```powershell
 docker compose -f dev/compose.yaml up -d sql
 dotnet run --project samples/DatabaseFeeder.Sample -- --Sample:InitializeDatabase=true
 ```
 
-Subsequent starts can omit the initialization argument. SQL Server is exposed at `127.0.0.1,14333`; explicit IPv4 avoids host-specific localhost resolution issues. The sample-only credentials are in appsettings.json and Compose; `FEEDER_SQL_PASSWORD` overrides the Compose password (update the local host connection string to match). Ports bind to loopback. Keep this unauthenticated developer tool local.
+Initialization is optional after the first start. SQL listens on `127.0.0.1,14333`. Sample credentials are in appsettings.json and Compose; `FEEDER_SQL_PASSWORD` overrides the Compose password. Match that value in the local host configuration when running Kestrel.
 
-Stop containers with `docker compose -f dev/compose.yaml down`. Data remains in the named volume. Adding `--volumes` deliberately deletes that sample data.
+`docker compose -f dev/compose.yaml down` stops the stack and preserves data. Adding `--volumes` deletes sample data. Both ports bind to loopback; the app is an unauthenticated local developer tool.
 
-## Integrate your model
+## Integrate
 
-Copy/reference `src/DatabaseFeeder/DatabaseFeeder.csproj` from a separate ASP.NET Core host in your solution. Reference the assembly containing your context and keep your existing DI registration:
+Reference `src/DatabaseFeeder/DatabaseFeeder.csproj` and your model assembly from an ASP.NET Core host:
 
 ```csharp
 using DatabaseFeeder;
@@ -44,44 +42,34 @@ app.MapDatabaseFeeder();
 app.Run();
 ```
 
-Set `ConnectionStrings:Database` in your host's JSON configuration. Registration using `(provider, options)` and extra DI dependencies also works. Configuration is checked at startup with an actionable error. The context supplies finalized model metadata and the connection string; its pooled connection is never changed. Database selection changes `Initial Catalog` on a separate SqlClient connection. The UI occupies `/` and the API `/api/feeder`.
+Keep your existing context registration, including any DI dependencies. Configure the connection string in JSON. The context supplies the finalized model; the feeder uses separate SQL connections with the selected database as `Initial Catalog`. Pooled context connections are never changed. Missing configuration produces an explicit startup error. The UI occupies `/`, the API `/api/feeder`.
 
-## Generation
+## Use
 
-- Select an accessible writable user database discovered through `sys.databases`.
-- Select tables and row counts. Properties default to random generation; supply fixed values or explicit null for nullable columns.
-- Map one parent per selected child table, selecting the child GUID property. Default: three children per parent. Child count is derived from parent count; parents are inserted first.
-- EF relationships and `EntityNameId` scalar properties suggest mappings. Unmapped GUID properties remain random and do not reference existing rows. A fixed GUID can reference a known existing row.
-- GUID primary keys are generated client-side. Identity, computed, and other server-generated columns are omitted. EF column/schema mappings, inherited mapped columns, enum values, and provider conversions are respected.
-- All selected tables undergo schema checks before insertion. No migrations or schema changes are performed by the feeder.
-- One run at a time; progress, cancellation, and the last 20 runs are held in memory. Restarting the process loses run history.
+1. Select an accessible writable database.
+2. Search tables and select those to populate. Filter to selected tables to review the plan.
+3. Set row counts or choose a parent and its child GUID property. Default: three children per parent; child counts are derived.
+4. Generate and monitor the run. Cancellation retains completed inserts.
 
-Bulk writes use SqlBulkCopy with table locks and bounded 5,000-row batches, without EF tracking. No retry or overall transaction is used. Completed batches remain on failure/cancellation; the active batch may be partially written. Progress counts acknowledged batches and can therefore understate rows present after a failure.
+All writable columns are randomized. GUID keys are generated client-side; identity/computed columns remain database-generated. EF mappings, inherited columns, enum values, and provider conversions are respected. EF relationships and `EntityNameId` names suggest parent mappings. Unmapped GUID references receive random values; existing parent records are not selected automatically.
 
-Current boundaries: one GUID primary key per entity, one physical table per entity, one configured parent per table, no cycles, no automatic selection from existing parent rows. Shared-table/inheritance mappings, owned graphs, spatial/custom CLR generators, and multi-parent relationship assignment need explicit extensions. Abstract base classes containing inherited columns are supported.
+## Design
 
-## Project boundaries
+One reusable project, with separate responsibilities for model inspection, generation planning, random-value factories, SQL schema validation, bulk insertion, and run coordination. The UI uses small native ES modules for table selection, relationship editing, and run progress; no frontend framework or build pipeline.
 
-- `src/DatabaseFeeder`: reusable UI and services. Model inspection, generation planning, value generation, SQL insertion, and run coordination are separate components.
-- `samples/DatabaseFeeder.Mock`: independent EF model (Customer, Order, Product, OrderLine) with inherited columns, GUID keys, clustered identity indexes, enum-to-tinyint conversion, and mixed relationship declarations.
-- `samples/DatabaseFeeder.Sample`: host wiring and opt-in sample database initialization. Removes the sample EF foreign-key constraint to match the intended local environment.
-- `tests/DatabaseFeeder.Tests`: mapping/planning tests and optional SQL integration tests.
-- `dev`: optional Docker setup; not required by the reusable project.
+The sample model and host are independent of the feeder. Docker files live under `dev/`. Only the sample host initializes a database.
+
+Bulk writes use table locks and bounded 5,000-row batches without EF tracking. All selected schemas are checked before insertion. There is no retry or overall transaction: completed batches remain, and a failed/cancelled active batch may be partially written. Progress counts acknowledged batches. Run history is in memory and is lost on restart.
+
+Supported scope: one GUID primary key and one physical table per entity, one parent mapping per table, acyclic relationships. Inherited columns from an unmapped abstract CLR base are supported. Mapped inheritance, owned graphs, table splitting, custom CLR generators, and multi-parent assignments are outside this scope.
 
 ## Verify
 
 ```powershell
-dotnet build DatabaseFeeder.slnx
-dotnet test DatabaseFeeder.slnx
+dotnet build DatabaseFeeder.slnx -c Release
+dotnet test DatabaseFeeder.slnx -c Release
 ```
 
-SQL integration tests use `FEEDER_TEST_CONNECTION_STRING` for server access and require CREATE DATABASE permission. They create a unique `DatabaseFeederTests_<guid>` catalog and remove only that catalog afterward; the configured initial catalog is not modified. Without the variable, the SQL test is explicitly skipped.
+Set `FEEDER_TEST_CONNECTION_STRING` to enable SQL integration tests. They require CREATE DATABASE permission, create a unique test catalog, and remove only that catalog afterward. Otherwise the SQL tests are explicitly skipped.
 
-SQL container configuration follows [Microsoft's SQL Server Docker documentation](https://learn.microsoft.com/sql/linux/quickstart-install-connect-docker).
-
-## Sample volume check
-
-`./dev/Measure-Feeder.ps1` appends 250,000 customers and 750,000 related orders through the HTTP API. Override `-Customers`, `-Database`, or `-BaseUrl` as needed. It reports server-measured elapsed time and acknowledged rows per second.
-
-The initial local Docker run inserted 1,000,000 rows in 7.52 seconds (~133,000 rows/second). Direct SQL assertions confirmed exact counts, three orders per customer, no orphan references, and positive generated identities. This is a sample workload measurement, not a general performance guarantee; schema, indexes, storage, and machine resources affect throughput.
-
+`./dev/Measure-Feeder.ps1` appends 250,000 customers and 750,000 related orders through the API. Override `-Customers`, `-Database`, or `-BaseUrl` as needed. It reports elapsed time and acknowledged throughput; results depend on schema, indexes, storage, and machine resources.
