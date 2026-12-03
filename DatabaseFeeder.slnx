@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/samples/">
+    <Project Path="samples/DatabaseFeeder.Mock/DatabaseFeeder.Mock.csproj" />
+    <Project Path="samples/DatabaseFeeder.Sample/DatabaseFeeder.Sample.csproj" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/DatabaseFeeder/DatabaseFeeder.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/DatabaseFeeder.Tests/DatabaseFeeder.Tests.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Database Feeder</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="topbar"><a class="brand" href="./"><span class="brand-icon" aria-hidden="true">▤</span> Database Feeder</a><span class="local-label">LOCAL / SQL SERVER</span></header>
+  <main>
+    <div class="page-heading"><div><p class="eyebrow">DATA GENERATION</p><h1>Feed your database</h1></div><span id="model-status" class="badge">Loading model</span></div>
+    <div id="error" class="notice error" role="alert" hidden></div>
+    <section class="database-panel panel" aria-labelledby="database-heading">
+      <div><h2 id="database-heading">Target database</h2><p class="muted">Rows are appended to existing tables.</p></div>
+      <div class="database-controls"><label class="sr-only" for="database">Database</label><select id="database" disabled><option value="">Loading databases…</option></select><button id="refresh" class="secondary" type="button">Refresh</button></div>
+    </section>
+    <div class="workspace">
+      <section class="panel tables-panel" aria-labelledby="tables-heading"><div class="panel-heading"><h2 id="tables-heading">Tables</h2><span id="selected-count" class="muted">0 selected</span></div><div id="tables" class="table-list"><p class="empty">Loading EF model…</p></div></section>
+      <section class="panel configuration" aria-labelledby="configuration-heading"><div class="panel-heading"><h2 id="configuration-heading">Table configuration</h2><span id="table-path" class="muted"></span></div><div id="configuration"><p class="empty">Select a table to configure its rows and values.</p></div></section>
+    </div>
+    <section id="run-panel" class="panel run-panel" aria-labelledby="run-heading">
+      <div class="run-heading"><div><h2 id="run-heading">Execution</h2><p id="run-summary" class="muted">Select tables to generate data.</p></div><div class="actions"><button id="cancel" class="secondary" type="button" hidden>Cancel run</button><button id="start" type="button" disabled>Generate data <span aria-hidden="true">→</span></button></div></div>
+      <div id="progress-area" hidden><div class="progress-meta"><span id="run-status" class="badge" role="status">Queued</span><span id="progress-label"></span></div><progress id="progress" max="100" value="0" aria-label="Rows inserted"></progress><p id="run-error" class="error-text" role="alert" hidden></p></div>
+    </section>
+  </main>
+</body>
+</html>
