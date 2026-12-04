@@ -1,5 +1,5 @@
 namespace DatabaseFeeder;
-internal sealed record PlannedRelationship(string ForeignKey, string ParentEntity, IReadOnlyList<ChildRowMap> Path)
+internal sealed record PlannedRelationship(string ForeignKey, string ParentEntity, IReadOnlyList<ChildRowMap> Path, long? RandomParentCount = null)
 {
     public long GetParentRow(long row)
     {

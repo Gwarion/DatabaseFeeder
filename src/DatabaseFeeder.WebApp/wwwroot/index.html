@@ -40,8 +40,9 @@
     <section class="panel run-panel" aria-label="Execution">
       <div class="run-heading">
         <p id="run-summary" class="run-summary">No tables selected</p>
-        <div class="actions"><button id="cancel" class="secondary" type="button" hidden>Cancel</button><button id="start" type="button" disabled>Generate</button></div>
+        <div class="actions"><button id="cancel" class="secondary" type="button" hidden>Cancel</button><button id="start" type="button" aria-describedby="start-reason" disabled>Generate</button></div>
       </div>
+      <p id="start-reason" class="start-reason muted" role="status">Select tables to generate.</p>
       <div id="progress-area" hidden>
         <div class="progress-meta"><span id="run-status" class="badge" role="status">Queued</span><span id="progress-label"></span></div>
         <progress id="progress" max="100" value="0" aria-label="Rows inserted"></progress>

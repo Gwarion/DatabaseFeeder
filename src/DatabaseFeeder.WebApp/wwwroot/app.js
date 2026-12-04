@@ -1,3 +1,4 @@
+import { isQuantityAncestor } from './relationship-mode.js';
 import { request } from './api.js';
 import { createPlan, selectedTables, rowBounds, buildRequest, validateRelationships, validateActiveRelationships } from './plan.js';
 import { parseGraph, downloadGraph } from './graph-file.js';
@@ -6,6 +7,7 @@ import { byId, option, formatNumber } from './components/controls.js';
 import { renderTableList } from './components/table-list.js';
 import { renderTableEditor, updateTablePreview } from './components/table-editor.js';
 import { createGraph } from './components/graph.js';
+import { captureFocus } from './components/focus.js';
 
 let model = { entities: [] }, plan = createPlan(model);
 let active = null, edge = null, busy = false;
@@ -14,7 +16,7 @@ const showError = (message = '') => { byId('error').textContent = message; byId(
 
 function updateSummary() {
   const tables = selectedTables(plan);
-  let valid = true;
+  let validationError = '';
   try {
     validateRelationships(plan);
     validateActiveRelationships(plan);
@@ -26,9 +28,13 @@ function updateSummary() {
     byId('run-summary').textContent = tables.length
       ? `${formatNumber(total.min)}${total.min === total.max ? '' : `–${formatNumber(total.max)}`} rows · ${tables.length} tables`
       : 'No tables selected';
-  } catch (error) { valid = false; byId('run-summary').textContent = error.message; }
+  } catch (error) { validationError = error.message; byId('run-summary').textContent = 'Check the generation plan'; }
   byId('selected-count').textContent = `${tables.length} / ${plan.entities.length}`;
-  byId('start').disabled = busy || !tables.length || !byId('database').value || !valid;
+  const reason = busy ? 'Generation is running.' : !tables.length ? 'Select tables to generate.'
+    : !byId('database').value ? 'Select a target database.' : validationError;
+  byId('start').disabled = !!reason;
+  byId('start-reason').textContent = reason;
+  byId('start-reason').hidden = !reason;
   graph.refresh();
   updateTablePreview(plan, active);
 }
@@ -45,15 +51,21 @@ function renderEditor() {
     onMode: (relationship, quantity) => {
       if (quantity && plan.relationships.some(item => item !== relationship && item.entity === relationship.entity && item.controlsQuantity)) {
         showError('Only one relationship can control a table\'s quantity. Change the existing quantity relationship to a reference first.');
-      } else { relationship.controlsQuantity = quantity; showError(); }
+      } else {
+        relationship.controlsQuantity = quantity;
+        relationship.referenceMode = mode === 'random' ? 'random' : 'ancestor';
+        showError();
+      }
       render();
     }
   });
 }
 function render() {
+  const restoreFocus = captureFocus();
   renderTables(); renderEditor();
   graph.render(plan, { active, edge, busy });
   updateSummary();
+  restoreFocus();
 }
 function openTable(id) { active = id; if (edge?.entity !== id) edge = null; render(); }
 function selectTable(id, selected) { plan.tables.get(id).selected = selected; render(); }
@@ -62,7 +74,10 @@ function connect(entity, foreignKey, parentEntity) {
   const existing = plan.relationships.find(item => item.entity === entity && item.foreignKey === foreignKey);
   const relationship = { entity, foreignKey, parentEntity,
     controlsQuantity: existing?.controlsQuantity ?? !plan.relationships.some(item => item.entity === entity && item.controlsQuantity),
+    referenceMode: existing?.parentEntity === parentEntity ? existing.referenceMode ?? 'ancestor'
+      : isQuantityAncestor(plan, entity, parentEntity) ? 'ancestor' : 'random',
     minChildren: existing?.minChildren ?? 3, maxChildren: existing?.maxChildren ?? 3 };
+  if (relationship.controlsQuantity) relationship.referenceMode = 'ancestor';
   const candidate = { ...plan, relationships: [...plan.relationships.filter(item => item !== existing), relationship] };
   try { validateRelationships(candidate); }
   catch (error) { showError(error.message); return; }
@@ -98,7 +113,10 @@ byId('table-search').addEventListener('input', renderTables);
 byId('selected-only').addEventListener('change', renderTables);
 byId('database').addEventListener('change', updateSummary);
 byId('refresh').addEventListener('click', () => { showError(); loadDatabases(); });
-byId('export').addEventListener('click', () => downloadGraph(plan));
+byId('export').addEventListener('click', () => {
+  try { downloadGraph(plan); showError(); }
+  catch (error) { showError(error.message); }
+});
 byId('import').addEventListener('click', () => byId('graph-file').click());
 byId('graph-file').addEventListener('change', async event => {
   const file = event.target.files[0];
@@ -107,7 +125,7 @@ byId('graph-file').addEventListener('change', async event => {
     if (file.size > 5 * 1024 * 1024) throw new Error('Graph files must be smaller than 5 MB.');
     const imported = parseGraph(await file.text(), model);
     if (busy) return;
-    plan = imported; active = null; edge = null; showError(); render();
+    plan = imported; active = null; edge = null; showError(); render(); graph.resetView();
   } catch (error) { showError(error.message); }
   finally { event.target.value = ''; }
 });

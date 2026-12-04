@@ -11,8 +11,6 @@ internal sealed class RunCoordinator(IFeederMetadata metadata, DatabaseCatalog c
 
     public RunSnapshot Start(RunRequest request)
     {
-        var id = Guid.NewGuid();
-        var plan = GenerationPlan.Create(metadata.GetModel(), request, id);
         lock (gate)
         {
             if (!activeTask.IsCompleted)
@@ -21,6 +19,8 @@ internal sealed class RunCoordinator(IFeederMetadata metadata, DatabaseCatalog c
             }
 
             lifetime.ApplicationStopping.ThrowIfCancellationRequested();
+            var id = Guid.NewGuid();
+            var plan = GenerationPlan.Create(metadata.GetModel(), request, id, lifetime.ApplicationStopping);
             TrimHistory();
             var snapshot = new RunSnapshot(id, "queued", 0, plan.Sum(table => table.RowCount), null, DateTimeOffset.UtcNow, null);
             var state = new RunState(snapshot, CancellationTokenSource.CreateLinkedTokenSource(lifetime.ApplicationStopping));

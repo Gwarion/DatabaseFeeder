@@ -17,6 +17,7 @@ export function renderTableList(container, plan, { active, query, selectedOnly, 
     button.type = 'button';
     button.disabled = busy;
     button.setAttribute('aria-pressed', String(active === entity.id));
+    button.setAttribute('aria-label', `Configure ${entity.schema}.${entity.table}`);
     button.title = `${entity.schema}.${entity.table}`;
     button.append(element('span', entity.table, 'table-name'), element('span', entity.schema, 'table-schema'));
     button.addEventListener('click', () => onOpen(entity.id));

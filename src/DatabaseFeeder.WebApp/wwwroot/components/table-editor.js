@@ -1,3 +1,4 @@
+import { relationshipLabel } from '../relationship-mode.js';
 import { element, field, option, positiveInteger, formatNumber } from './controls.js';
 import { guidProperties, quantityParent, rowBounds } from '../plan.js';
 import { renderRelationshipEditor } from './relationship-editor.js';
@@ -28,7 +29,7 @@ export function renderTableEditor(container, plan, active, edge, busy, callbacks
     button.type = 'button';
     const enabled = table.selected && plan.tables.get(relationship.parentEntity).selected;
     button.append(element('span', `${relationship.foreignKey} → ${parentEntity.table}`),
-      element('small', `${relationship.controlsQuantity ? 'Quantity' : 'Reference'}${enabled ? '' : ' · inactive'}`));
+      element('small', `${relationshipLabel(relationship)}${enabled ? '' : ' · inactive'}`));
     button.addEventListener('click', () => callbacks.onEdge(relationship));
     list.append(button);
   }

@@ -1,8 +1,9 @@
+import { relationshipLabel } from '../relationship-mode.js';
 const svgNamespace = 'http://www.w3.org/2000/svg';
 export const svgElement = tag => document.createElementNS(svgNamespace, tag);
 export const curve = (start, end) => {
   const bend = Math.max(70, Math.abs(end.x - start.x) / 2);
-  return `M ${start.x} ${start.y} C ${start.x + bend} ${start.y}, ${end.x - bend} ${end.y}, ${end.x} ${end.y}`;
+  return `M ${start.x} ${start.y} C ${start.x - bend} ${start.y}, ${end.x + bend} ${end.y}, ${end.x} ${end.y}`;
 };
 
 export function portPoint(canvas, entity, property) {
@@ -31,7 +32,7 @@ export function renderConnections(svg, canvas, plan, focused, onSelect) {
     path.addEventListener('click', () => onSelect(edge));
     path.addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onSelect(edge); } });
     const title = svgElement('title');
-    title.textContent = `${edge.foreignKey} → ${parent.table} · ${edge.controlsQuantity ? `${edge.minChildren}–${edge.maxChildren} per parent` : 'Reference'}${active ? '' : ' · inactive'}`;
+    title.textContent = `${edge.foreignKey} → ${parent.table} · ${edge.controlsQuantity ? `${edge.minChildren}–${edge.maxChildren} per parent` : relationshipLabel(edge)}${active ? '' : ' · inactive'}`;
     path.append(title);
     svg.append(path);
   }

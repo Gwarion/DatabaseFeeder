@@ -30,6 +30,36 @@ public sealed class RelationshipGenerationTests
         AssertCountsIncludeBounds(accountKeys, computerAccounts);
     }
 
+    [Fact]
+    public void InterleavedReferenceLookupsKeepTheSameAncestorAfterRandomAccess()
+    {
+        var model = TestModel.Create();
+        var runId = Guid.Parse("54ea6e0d-f06f-47b6-870b-4010378d5037");
+        var plan = GenerationPlan.Create(model, new("target",
+            [new(model.Entity("User").Id, 2049), new(model.Entity("Account").Id, 1), new(model.Entity("Computer").Id, 1)],
+            TestModel.OwnershipGraph(model)), runId);
+        var account = plan.Single(table => table.Entity.Name == "Account");
+        var computer = plan.Single(table => table.Entity.Name == "Computer");
+        var accountKeys = Keys(account, "Guid", runId);
+        var accountRows = accountKeys.Select((key, row) => (key, row)).ToDictionary(item => item.key, item => item.row);
+        var computerAccount = Factory(computer, "AccountId", runId);
+        var computerUser = Factory(computer, "UserId", runId);
+        var accountUser = Factory(account, "UserId", runId);
+        var rows = Enumerable.Range(0, checked((int)computer.RowCount)).ToArray();
+        new Random(42).Shuffle(rows);
+
+        foreach (var row in rows)
+        {
+            var parentKey = Assert.IsType<Guid>(computerAccount(row));
+            var expectedUser = accountUser(accountRows[parentKey]);
+            Assert.Equal(expectedUser, computerUser(row));
+            Assert.Equal(parentKey, computerAccount(row));
+        }
+    }
+
+    private static Func<long, object?> Factory(PlannedTable table, string property, Guid runId) =>
+        RandomValueGenerator.CreateFactory(table.Entity.Properties.Single(item => item.Name == property), table, runId, new Random(42));
+
     private static void AssertCountsIncludeBounds(IEnumerable<Guid> parents, IEnumerable<Guid> children)
     {
         var counts = children.GroupBy(id => id).ToDictionary(g => g.Key, g => g.Count());

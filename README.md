@@ -55,7 +55,7 @@ Keep your existing context registration, including any DI dependencies. Configur
 2. Select the tables to populate. All model tables remain available, including unmapped tables.
 3. Draw a connection from a child's GUID property to a parent's GUID key, or use the relationship editor.
 4. Choose one quantity-controlling relationship per child and set its minimum/maximum children per parent. Set row counts directly on selected roots.
-5. Add ancestor references for additional GUID properties. For example, Account belongs to User, Computer belongs to Account, and Computer.UserId references the same User through Account.
+5. Choose the assignment for additional GUID properties: **Ancestor reference** follows the quantity chain (Computer.UserId uses its Account’s User); **Random generated parent** picks a row generated in the same run (OrderLine.ProductId picks a Product). These references do not multiply row counts.
 6. Export the graph as JSON to save connections, quantities, selections, and card positions; import it to restore the plan.
 7. Generate and monitor the run. Cancellation retains completed inserts.
 
@@ -73,7 +73,7 @@ All writable columns are randomized. GUID keys are generated client-side; identi
 
 Bulk writes use table locks and bounded 5,000-row batches without EF tracking. All selected schemas are checked before insertion. There is no retry or overall transaction: completed batches remain, and a failed/cancelled active batch may be partially written. Progress counts acknowledged batches. Run history is in memory and is lost on restart.
 
-Supported scope: one GUID primary key and one physical table per entity, acyclic relationships, one quantity-controlling parent per child, and additional references to ancestors along that quantity chain. Ambiguous independent parent assignments are rejected rather than generated inconsistently. Inherited columns from an unmapped abstract CLR base are supported. Mapped inheritance, owned graphs, table splitting, and custom CLR generators are outside this scope.
+Supported scope: one GUID primary key and one physical table per entity, acyclic relationships, one quantity-controlling parent per child, additional references to ancestors along that quantity chain, and explicit random references to independent generated tables. A nonempty child cannot reference an empty generated parent table. Random references to quantity ancestors are rejected to preserve ownership consistency. Inherited columns from an unmapped abstract CLR base are supported. Mapped inheritance, owned graphs, table splitting, and custom CLR generators are outside this scope.
 
 ## Verify
 

@@ -82,10 +82,11 @@ export function createGraph(viewport, callbacks) {
     render(nextPlan, nextOptions) {
       plan = nextPlan; options = nextOptions;
       canvas.replaceChildren(svg, ...plan.entities.map(entity => createEntityCard(entity, plan.tables.get(entity.id),
-        options.active === entity.id, options.busy, callbacks.onSelect, callbacks.onOpen)));
+        options.active === entity.id, options.busy, callbacks.onSelect, callbacks.onOpen, plan)));
       resize(); redrawLines(); updateCardCounts(canvas, plan);
     },
     refresh() { redrawLines(); updateCardCounts(canvas, plan); },
+    resetView() { viewport.scrollTo({ left: 0, top: 0, behavior: 'instant' }); },
     focus(id) {
       const card = [...canvas.querySelectorAll('.entity-card')].find(card => card.dataset.entity === id);
       if (card) viewport.scrollTo({ left: Math.max(0, card.offsetLeft - (viewport.clientWidth - card.offsetWidth) / 2),

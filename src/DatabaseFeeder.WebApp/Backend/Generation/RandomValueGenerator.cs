@@ -42,6 +42,10 @@ internal static class RandomValueGenerator
         if (property.PrimaryKey || relationship != null)
         {
             var seed = CreateSeed(runId, relationship?.ParentEntity ?? table.Entity.Id);
+            if (relationship?.RandomParentCount is { } parentCount)
+            {
+                return _ => GuidFromSeed(seed, random.NextInt64(parentCount));
+            }
             return index => GuidFromSeed(seed, relationship?.GetParentRow(index) ?? index);
         }
         var type = Nullable.GetUnderlyingType(property.Property.ClrType) ?? property.Property.ClrType;

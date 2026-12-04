@@ -18,8 +18,13 @@ internal sealed class ChildRowMap
 
     public long RowCount { get; }
 
-    public ChildRowMap(long parentCount, int minimum, int maximum, Guid runId, string entity)
+    public ChildRowMap(long parentCount, int minimum, int maximum, Guid runId, string entity, CancellationToken cancellationToken = default)
     {
+        ArgumentOutOfRangeException.ThrowIfNegative(parentCount);
+        ArgumentOutOfRangeException.ThrowIfNegative(minimum);
+        if (maximum < minimum) throw new ArgumentOutOfRangeException(nameof(maximum));
+        cancellationToken.ThrowIfCancellationRequested();
+        _ = checked(parentCount * maximum);
         this.parentCount = parentCount;
         this.minimum = minimum;
         this.maximum = maximum;
@@ -32,7 +37,11 @@ internal sealed class ChildRowMap
         long total = 0;
         for (long parent = 0; parent < parentCount; parent++)
         {
-            if (parent % CheckpointSize == 0) checkpoints.Add(total);
+            if (parent % CheckpointSize == 0)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                checkpoints.Add(total);
+            }
             total = checked(total + GetChildCount(parent));
         }
         RowCount = total;

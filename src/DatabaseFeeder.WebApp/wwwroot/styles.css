@@ -60,7 +60,7 @@ input[type=checkbox] { width: 15px; height: 15px; min-height: 15px; margin: 0; f
 .card-title { padding: 0; min-height: 22px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; background: transparent; color: inherit; text-align: left; cursor: grab; }
 .card-schema { font-size: 9px; color: var(--muted); margin-left: auto; max-width: 55px; overflow: hidden; text-overflow: ellipsis; }
 .guid-row { display: flex; align-items: center; gap: 6px; padding: 3px 7px; min-height: 28px; font-size: 11px; }
-.guid-row:has(.foreign) { justify-content: space-between; }
+.guid-row:has(.primary) { justify-content: space-between; }
 .property-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .port { padding: 0; width: 22px; min-width: 22px; min-height: 22px; font-size: 18px; line-height: 20px; background: transparent; color: var(--accent); cursor: crosshair; touch-action: none; }
 .port.primary { color: #6f7690; font-size: 13px; }
@@ -96,3 +96,6 @@ progress::-moz-progress-bar { background: var(--accent); }
 [hidden] { display: none !important; }
 @media (max-width: 1150px) { .workspace { grid-template-columns: 180px minmax(280px, 1fr); } .editor { grid-column: 1 / -1; max-height: 400px; } .graph-viewport { height: 440px; } .table-list { max-height: 400px; } }
 @media (max-width: 650px) { main { padding: 12px; } .page-heading { flex-wrap: wrap; } .file-actions { margin-left: 0; width: 100%; } .workspace { grid-template-columns: minmax(0, 1fr); } .table-list { max-height: 150px; } .graph-viewport { height: 380px; } .graph-legend { font-size: 10px; } .run-heading { align-items: stretch; flex-direction: column; } .actions { justify-content: flex-end; } .database-panel { gap: 7px; } }
+
+.start-reason { margin-top: 6px; text-align: right; }
+.guid-state { margin-left: auto; font-size: 9px; color: var(--muted); white-space: nowrap; }

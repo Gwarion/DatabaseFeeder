@@ -1,7 +1,7 @@
 import { element, formatNumber } from './controls.js';
 import { guidProperties, rowBounds } from '../plan.js';
 
-export function createEntityCard(entity, table, active, busy, onSelect, onOpen) {
+export function createEntityCard(entity, table, active, busy, onSelect, onOpen, plan) {
   const card = element('article', undefined, `entity-card${table.selected ? ' selected' : ''}${active ? ' active' : ''}`);
   card.dataset.entity = entity.id;
   card.style.left = `${table.position.x}px`;
@@ -15,6 +15,7 @@ export function createEntityCard(entity, table, active, busy, onSelect, onOpen) 
   const title = element('button', entity.table, 'card-title');
   title.type = 'button';
   title.title = `${entity.schema}.${entity.table}`;
+  title.setAttribute('aria-label', `Configure graph table ${entity.schema}.${entity.table}`);
   title.addEventListener('click', () => onOpen(entity.id));
   heading.append(check, title, element('span', entity.schema, 'card-schema'));
   card.append(heading);
@@ -29,7 +30,11 @@ export function createEntityCard(entity, table, active, busy, onSelect, onOpen) 
     port.title = property.primaryKey ? 'GUID primary key' : 'Drag to a parent GUID primary key, or configure in the inspector';
     const name = element('span', property.column, 'property-name');
     name.title = property.name;
-    row.append(property.primaryKey ? port : name, property.primaryKey ? name : port);
+    row.append(property.primaryKey ? name : port, property.primaryKey ? port : name);
+    if (!property.primaryKey && !property.generated) {
+      const edge = plan.relationships.find(edge => edge.entity === entity.id && edge.foreignKey === property.name);
+      if (!edge || !plan.tables.get(edge.parentEntity)?.selected) row.append(element('small', 'Random GUID', 'guid-state'));
+    }
     card.append(row);
   }
   const count = element('div', undefined, 'card-count');

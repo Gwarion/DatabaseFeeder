@@ -118,6 +118,43 @@ public sealed class GenerationPlanTests
             new("target", [new(user, long.MaxValue), new(account, 1)])));
     }
 
+    [Fact]
+    public void InvalidSavedRelationshipsAreRejectedEvenWhenTheirTablesAreUnselected()
+    {
+        var model = TestModel.Create();
+        var selected = new TableRequest(model.Entity("Product").Id, 10);
+        var relationship = TestModel.OwnershipGraph(model)[0];
+        foreach (var invalid in new RelationshipRequest[]
+        {
+            null!,
+            relationship with { Entity = "missing" },
+            relationship with { ParentEntity = "missing" },
+            relationship with { ForeignKey = "missing" }
+        })
+        {
+            Assert.Throws<ArgumentException>(() => GenerationPlan.Create(model, new("target", [selected], [invalid])));
+        }
+    }
+
+    [Fact]
+    public void CancelledPlanningStopsBeforeInspectingOrAllocatingTheGraph()
+    {
+        var model = TestModel.Create();
+        var request = new RunRequest("target", [new(model.Entity("User").Id, 1000)]);
+        Assert.Throws<OperationCanceledException>(() => GenerationPlan.Create(model, request,
+            cancellationToken: new CancellationToken(canceled: true)));
+    }
+
+    [Fact]
+    public void VariableRangeOverflowIsRejectedBeforeEnumeratingParents()
+    {
+        var model = TestModel.Create();
+        var user = model.Entity("User").Id;
+        var account = model.Entity("Account").Id;
+        Assert.Throws<OverflowException>(() => GenerationPlan.Create(model,
+            new("target", [new(user, long.MaxValue), new(account, 1)], [new(account, "UserId", user, true, 0, 2)])));
+    }
+
     private static RunRequest OwnershipRequest(FeederModel model, List<RelationshipRequest> graph) => new("target",
         [new(model.Entity("Computer").Id, 10), new(model.Entity("Account").Id, 10), new(model.Entity("User").Id, 10)], graph);
 }

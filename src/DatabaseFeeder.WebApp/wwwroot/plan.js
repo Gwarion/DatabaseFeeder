@@ -1,3 +1,5 @@
+import { referenceMode } from './relationship-mode.js';
+
 export function createPlan(model) {
   return {
     entities: model.entities, suggestions: model.relationships || [], relationships: [],
@@ -32,8 +34,8 @@ export function rowBounds(plan, id, ancestors = new Set()) {
 
 export function validateRange(edge) {
   if (!Number.isSafeInteger(edge.minChildren) || !Number.isSafeInteger(edge.maxChildren) ||
-      edge.minChildren < 0 || edge.maxChildren < edge.minChildren) {
-    throw new Error('Children per parent must be whole numbers with 0 <= minimum <= maximum.');
+      edge.minChildren < 0 || edge.maxChildren < edge.minChildren || edge.maxChildren > 2147483647) {
+    throw new Error('Children per parent must be whole numbers with 0 <= minimum <= maximum <= 2,147,483,647.');
   }
 }
 
@@ -51,7 +53,7 @@ export function validateRelationships(plan) {
     const key = `${edge.entity}\0${edge.foreignKey}`;
     if (properties.has(key)) throw new Error(`Only one relationship is allowed for ${child.table}.${edge.foreignKey}.`);
     properties.add(key);
-    if (typeof edge.controlsQuantity !== 'boolean') throw new Error('Choose a relationship mode.');
+    if (typeof edge.controlsQuantity !== 'boolean' || !['ancestor', 'random'].includes(referenceMode(edge))) throw new Error('Choose a relationship mode.');
     validateRange(edge);
     if (edge.controlsQuantity) {
       if (quantities.has(edge.entity)) throw new Error(`Only one parent can control the quantity of ${child.table}.`);
@@ -61,6 +63,7 @@ export function validateRelationships(plan) {
 }
 
 export function buildRequest(plan, database) {
+  if (!database) throw new Error('Select a target database.');
   validateRelationships(plan);
   validateActiveRelationships(plan);
   const tables = selectedTables(plan).map(([entity, table]) => {
@@ -68,11 +71,20 @@ export function buildRequest(plan, database) {
     return { entity, rowCount: table.rowCount };
   });
   if (!tables.length) throw new Error('Select at least one table.');
-  return { database, tables, relationships: plan.relationships.map(edge => ({ ...edge })) };
+  return { database, tables, relationships: plan.relationships.map(edge => ({ ...edge, referenceMode: referenceMode(edge) })) };
 }
 
 export function validateActiveRelationships(plan) {
   const active = activeRelationships(plan);
+  const visited = new Set(), visiting = new Set();
+  function visit(id) {
+    if (visiting.has(id)) throw new Error('Relationships contain a cycle.');
+    if (visited.has(id)) return;
+    visiting.add(id);
+    for (const edge of active.filter(edge => edge.entity === id)) visit(edge.parentEntity);
+    visiting.delete(id); visited.add(id);
+  }
+  for (const [id] of selectedTables(plan)) visit(id);
   const parents = new Map(active.filter(edge => edge.controlsQuantity).map(edge => [edge.entity, edge.parentEntity]));
   for (const [id] of selectedTables(plan)) {
     const ancestors = new Set([id]);

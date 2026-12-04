@@ -36,7 +36,7 @@ export function parseGraph(text, model) {
       throw new Error('Each relationship needs a child table, GUID property and parent table.');
     }
     return { entity: edge.entity, foreignKey: edge.foreignKey, parentEntity: edge.parentEntity,
-      controlsQuantity: edge.controlsQuantity, minChildren: edge.minChildren, maxChildren: edge.maxChildren };
+      controlsQuantity: edge.controlsQuantity, referenceMode: edge.referenceMode ?? 'ancestor', minChildren: edge.minChildren, maxChildren: edge.maxChildren };
   });
   validateRelationships(plan);
   for (const [id, table] of plan.tables) if (table.selected) rowBounds(plan, id);
@@ -44,7 +44,9 @@ export function parseGraph(text, model) {
 }
 
 export function downloadGraph(plan) {
-  const url = URL.createObjectURL(new Blob([serializeGraph(plan)], { type: 'application/json' }));
+  const json = serializeGraph(plan);
+  parseGraph(json, { entities: plan.entities, relationships: plan.suggestions });
+  const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
   const anchor = document.createElement('a');
   anchor.href = url;
   anchor.download = 'database-feeder.graph.json';

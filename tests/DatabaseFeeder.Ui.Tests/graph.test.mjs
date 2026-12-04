@@ -75,3 +75,15 @@ test('unknown imported tables and invalid ranges are rejected', () => {
   plan.relationships[1].minChildren = 6;
   assert.throws(() => buildRequest(plan, 'target'), /minimum/);
 });
+
+test('range values must fit the backend integer contract', () => {
+  const plan = graph();
+  plan.relationships[1].maxChildren = 2147483648;
+  assert.throws(() => buildRequest(plan, 'target'), /2,147,483,647|2147483647/);
+});
+
+test('a selected reference must follow the selected quantity chain', () => {
+  const plan = graph();
+  plan.tables.get('Account').selected = false;
+  assert.throws(() => buildRequest(plan, 'target'), /ancestor/);
+});
