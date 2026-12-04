@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <PackageId>DatabaseFeeder</PackageId>
+    <Version>0.1.0</Version>
+    <Description>Generates test data into SQL Server from an EF Core DbContext, with a graph UI served by the host app (like Swagger UI).</Description>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <GenerateEmbeddedFilesManifest>true</GenerateEmbeddedFilesManifest>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.15" />
+    <PackageReference Include="Microsoft.Extensions.FileProviders.Embedded" Version="10.0.15" PrivateAssets="all" />
+    <EmbeddedResource Include="wwwroot/**" />
+    <None Include="../../README.md" Pack="true" PackagePath="/" />
+    <InternalsVisibleTo Include="DatabaseFeeder.Tests" />
+  </ItemGroup>
+</Project>

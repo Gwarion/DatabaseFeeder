@@ -1,8 +1,8 @@
-using DatabaseFeeder.Mock;
+using DatabaseFeeder.Tests.Mock;
 using DatabaseFeeder.Tests.Fixtures;
-using DatabaseFeeder.WebApp.Backend.Execution;
-using DatabaseFeeder.WebApp.Backend.Generation;
-using DatabaseFeeder.WebApp.Backend.Model;
+using DatabaseFeeder.Backend.Execution;
+using DatabaseFeeder.Backend.Generation;
+using DatabaseFeeder.Backend.Model;
 using Microsoft.EntityFrameworkCore;
 
 namespace DatabaseFeeder.Tests;
@@ -39,5 +39,24 @@ public sealed class SqlBulkWriterTests
         await SqlBulkWriter.WriteAsync(database.ConnectionString, append, _ => { }, CancellationToken.None);
         Assert.Equal(1701, await context.Customers.CountAsync());
         Assert.Equal(1701, await context.Customers.Select(c => c.InternalId).Distinct().CountAsync());
+    }
+
+    [SqlServerFact]
+    public async Task DeleteAllRowsEmptiesChildrenBeforeTheirEnforcedParents()
+    {
+        await using var database = new SqlTestDatabase();
+        await database.InitializeAsync();
+        var context = database.Context;
+        var model = ModelInspector.Inspect(context.Model);
+        var customer = model.Named("Customer");
+        var order = model.Named("Order");
+        var plan = GenerationPlanner.CreatePlan(model, new(database.Name, [new(customer.Id, 10), new(order.Id, 1)],
+            [new(order.Id, "CustomerId", customer.Id, RelationshipKind.Quantity)]));
+        await SqlBulkWriter.WriteAsync(database.ConnectionString, plan, _ => { }, CancellationToken.None);
+
+        await SqlBulkWriter.DeleteAllRowsAsync(database.ConnectionString, plan, CancellationToken.None);
+
+        Assert.Equal(0, await context.Customers.CountAsync());
+        Assert.Equal(0, await context.Orders.CountAsync());
     }
 }

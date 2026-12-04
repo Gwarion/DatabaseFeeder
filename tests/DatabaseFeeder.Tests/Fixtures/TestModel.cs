@@ -1,6 +1,6 @@
-using DatabaseFeeder.Mock;
-using DatabaseFeeder.WebApp.Backend.Generation;
-using DatabaseFeeder.WebApp.Backend.Model;
+using DatabaseFeeder.Tests.Mock;
+using DatabaseFeeder.Backend.Generation;
+using DatabaseFeeder.Backend.Model;
 using Microsoft.EntityFrameworkCore;
 
 namespace DatabaseFeeder.Tests.Fixtures;

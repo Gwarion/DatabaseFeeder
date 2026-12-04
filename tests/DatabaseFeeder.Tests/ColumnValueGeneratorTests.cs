@@ -1,7 +1,7 @@
-using DatabaseFeeder.Mock;
+using DatabaseFeeder.Tests.Mock;
 using DatabaseFeeder.Tests.Fixtures;
-using DatabaseFeeder.WebApp.Backend.Generation;
-using DatabaseFeeder.WebApp.Backend.Model;
+using DatabaseFeeder.Backend.Generation;
+using DatabaseFeeder.Backend.Model;
 
 namespace DatabaseFeeder.Tests;
 

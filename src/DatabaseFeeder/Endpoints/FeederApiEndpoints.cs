@@ -1,0 +1,60 @@
+using DatabaseFeeder.Backend.Execution;
+using DatabaseFeeder.Backend.Generation;
+using DatabaseFeeder.Backend.Graph;
+using DatabaseFeeder.Backend.Model;
+using DatabaseFeeder.Endpoints.Responses;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace DatabaseFeeder.Endpoints;
+
+internal static class FeederApiEndpoints
+{
+    private const string RunAlreadyActive = "A run is already active. Wait for it to finish or cancel it.";
+
+    // The feeder uses its own JSON settings so the host app's settings cannot change what the UI sends and receives.
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
+    {
+        Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) }
+    };
+
+    public static void MapFeederApi(this RouteGroupBuilder feeder)
+    {
+        var api = feeder.MapGroup("/api").AddEndpointFilter(async (context, next) =>
+        {
+            try { return await next(context); }
+            catch (Exception exception) { return Results.Problem(exception.Message); }
+        });
+
+        api.MapGet("/model", (FeederModel model) => Results.Json(FeederModelResponse.From(model), Json));
+
+        api.MapGet("/databases", async (FeederModel model, CancellationToken token) =>
+            Results.Json(await DatabaseCatalog.ListWritableDatabasesAsync(model, token), Json));
+
+        api.MapGet("/graph", (GraphStore graphs) => graphs.Load() is { } graph
+            ? Results.Text(graph, "application/json")
+            : Results.NoContent());
+
+        api.MapPut("/graph", async (HttpRequest request, GraphStore graphs) =>
+        {
+            graphs.Save(await request.ReadFromJsonAsync<JsonElement>(Json));
+            return Results.NoContent();
+        });
+
+        api.MapPost("/runs", async (HttpRequest request, RunCoordinator runs) =>
+            runs.Start(await request.ReadFromJsonAsync<RunRequest>(Json)) is { } run
+                ? Results.Json(run, Json, statusCode: StatusCodes.Status202Accepted)
+                : Results.Problem(RunAlreadyActive, statusCode: StatusCodes.Status409Conflict));
+
+        api.MapGet("/runs/{id:guid}", (Guid id, RunCoordinator runs) => runs.Find(id) is { } run
+            ? Results.Json(run, Json)
+            : Results.NotFound());
+
+        api.MapPost("/runs/{id:guid}/cancel", (Guid id, RunCoordinator runs) => runs.Cancel(id)
+            ? Results.Ok()
+            : Results.NotFound());
+    }
+}

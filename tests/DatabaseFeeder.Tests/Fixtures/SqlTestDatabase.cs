@@ -1,4 +1,4 @@
-using DatabaseFeeder.Mock;
+using DatabaseFeeder.Tests.Mock;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 

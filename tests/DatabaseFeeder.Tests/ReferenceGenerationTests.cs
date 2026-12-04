@@ -1,6 +1,6 @@
 using DatabaseFeeder.Tests.Fixtures;
-using DatabaseFeeder.WebApp.Backend.Generation;
-using DatabaseFeeder.WebApp.Backend.Model;
+using DatabaseFeeder.Backend.Generation;
+using DatabaseFeeder.Backend.Model;
 using static DatabaseFeeder.Tests.Fixtures.TestModel;
 
 namespace DatabaseFeeder.Tests;

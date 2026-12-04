@@ -1,4 +1,4 @@
-using DatabaseFeeder.Mock;
+using DatabaseFeeder.Tests.Mock;
 
 namespace DatabaseFeeder.Tests.Fixtures;
 

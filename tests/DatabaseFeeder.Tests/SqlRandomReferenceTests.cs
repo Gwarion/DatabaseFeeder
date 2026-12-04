@@ -1,7 +1,7 @@
 using DatabaseFeeder.Tests.Fixtures;
-using DatabaseFeeder.WebApp.Backend.Execution;
-using DatabaseFeeder.WebApp.Backend.Generation;
-using DatabaseFeeder.WebApp.Backend.Model;
+using DatabaseFeeder.Backend.Execution;
+using DatabaseFeeder.Backend.Generation;
+using DatabaseFeeder.Backend.Model;
 using Microsoft.EntityFrameworkCore;
 
 namespace DatabaseFeeder.Tests;
