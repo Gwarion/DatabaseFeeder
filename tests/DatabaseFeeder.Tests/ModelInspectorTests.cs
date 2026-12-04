@@ -1,56 +1,38 @@
 using DatabaseFeeder.Mock;
-using Microsoft.EntityFrameworkCore;
+using DatabaseFeeder.Tests.Fixtures;
 
 namespace DatabaseFeeder.Tests;
 
 public sealed class ModelInspectorTests
 {
-    private static MockDbContext Context() => new(new DbContextOptionsBuilder<MockDbContext>()
-        .UseSqlServer("Server=localhost;Database=metadata_only;Integrated Security=true;TrustServerCertificate=true").Options);
-
     [Fact]
     public void FinalizedModelPreservesInheritedAndConfiguredColumnMappings()
     {
-        using var context = Context();
-        var model = ModelInspector.Inspect(context.Model);
+        var model = TestModel.Create();
 
         Assert.Equal(7, model.Entities.Count);
         Assert.All(model.Entities, entity =>
         {
             Assert.Equal("sample", entity.Schema);
-            var key = Assert.Single(entity.Properties, p => p.PrimaryKey);
+            var key = Assert.Single(entity.Properties, property => property.IsPrimaryKey);
             Assert.Equal("GUID", key.Column);
-            Assert.False(key.Generated);
-            Assert.True(Assert.Single(entity.Properties, p => p.Name == "InternalId").Generated);
-            Assert.Contains(entity.Properties, p => p.Name == "CreatedAt");
+            Assert.False(key.IsGenerated);
+            Assert.True(Assert.Single(entity.Properties, property => property.Name == "InternalId").IsGenerated);
+            Assert.Contains(entity.Properties, property => property.Name == "CreatedAt");
         });
-        var customer = Assert.Single(model.Entities, e => e.Name == "Customer");
+
+        var customer = model.Named("Customer");
         Assert.Equal("Customers", customer.Table);
-        Assert.Equal("DisplayName", Assert.Single(customer.Properties, p => p.Name == "Name").Column);
+        Assert.Equal("DisplayName", Assert.Single(customer.Properties, property => property.Name == "Name").Column);
     }
 
     [Fact]
     public void EnumIncludesDefinedValuesAndRetainsSqlProviderConversion()
     {
-        using var context = Context();
-        var order = ModelInspector.Inspect(context.Model).Entities.Single(e => e.Name == "Order");
-        var status = order.Properties.Single(p => p.Name == "Status");
+        var status = TestModel.Create().Named("Order").Properties.Single(property => property.Name == "Status");
 
         Assert.Equal(["Pending", "Processing", "Complete"], status.EnumValues);
-        Assert.Equal(typeof(byte), status.Property.GetTypeMapping().Converter!.ProviderClrType);
-        Assert.Equal((byte)3, status.Property.GetTypeMapping().Converter!.ConvertToProvider(OrderStatus.Complete));
-    }
-
-    [Fact]
-    public void BothConfiguredAndScalarNamingRelationshipsAreSuggested()
-    {
-        using var context = Context();
-        var model = ModelInspector.Inspect(context.Model);
-        string Id(string name) => model.Entities.Single(e => e.Name == name).Id;
-
-        Assert.Contains(new RelationshipMetadata(Id("Order"), "CustomerId", Id("Customer")), model.Relationships);
-        Assert.Contains(new RelationshipMetadata(Id("OrderLine"), "OrderId", Id("Order")), model.Relationships);
-        Assert.Contains(new RelationshipMetadata(Id("OrderLine"), "ProductId", Id("Product")), model.Relationships);
+        Assert.Equal(typeof(byte), status.EfProperty.GetTypeMapping().Converter!.ProviderClrType);
+        Assert.Equal((byte)3, status.EfProperty.GetTypeMapping().Converter!.ConvertToProvider(OrderStatus.Complete));
     }
 }
-

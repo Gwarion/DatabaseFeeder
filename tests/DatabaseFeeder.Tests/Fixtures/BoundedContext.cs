@@ -1,12 +1,11 @@
-using DatabaseFeeder.Mock;
 using Microsoft.EntityFrameworkCore;
 
-namespace DatabaseFeeder.Tests;
+namespace DatabaseFeeder.Tests.Fixtures;
 
 internal sealed class BoundedContext : DbContext
 {
     protected override void OnConfiguring(DbContextOptionsBuilder options) =>
-        options.UseSqlServer("Server=localhost;Database=metadata_only;Integrated Security=true");
+        options.UseSqlServer(TestModel.MetadataOnlyConnection);
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

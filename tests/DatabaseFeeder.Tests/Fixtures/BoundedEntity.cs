@@ -1,7 +1,6 @@
 using DatabaseFeeder.Mock;
-using Microsoft.EntityFrameworkCore;
 
-namespace DatabaseFeeder.Tests;
+namespace DatabaseFeeder.Tests.Fixtures;
 
 internal sealed class BoundedEntity
 {

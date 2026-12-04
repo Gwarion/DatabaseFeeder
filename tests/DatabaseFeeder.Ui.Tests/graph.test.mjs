@@ -1,21 +1,24 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createPlan, rowBounds, buildRequest } from '../../src/DatabaseFeeder.WebApp/wwwroot/plan.js';
-import { serializeGraph, parseGraph } from '../../src/DatabaseFeeder.WebApp/wwwroot/graph-file.js';
+import { createPlan, rowBounds, buildRequest, defaultKind } from '../../src/DatabaseFeeder.WebApp/wwwroot/plan.js';
+import { toGraphFile, fromGraphFile } from '../../src/DatabaseFeeder.WebApp/wwwroot/graph-file.js';
+import { RelationshipKind } from '../../src/DatabaseFeeder.WebApp/wwwroot/constants.js';
 
 const property = (name, primaryKey = false) => ({ name, type: 'Guid', primaryKey, generated: false });
 const model = { entities: [
   { id: 'User', table: 'Users', properties: [property('Guid', true)] },
   { id: 'Account', table: 'Accounts', properties: [property('Guid', true), property('UserId')] },
-  { id: 'Computer', table: 'Computers', properties: [property('Guid', true), property('UserId'), property('AccountId')] }
-], relationships: [] };
+  { id: 'Computer', table: 'Computers', properties: [property('Guid', true), property('UserId'), property('AccountId')] },
+  { id: 'Product', table: 'Products', properties: [property('Guid', true)] }
+] };
+
 const graph = () => {
   const plan = createPlan(model);
   for (const table of plan.tables.values()) table.selected = true;
   plan.relationships = [
-    { entity: 'Account', foreignKey: 'UserId', parentEntity: 'User', controlsQuantity: true, minChildren: 1, maxChildren: 1 },
-    { entity: 'Computer', foreignKey: 'AccountId', parentEntity: 'Account', controlsQuantity: true, minChildren: 2, maxChildren: 5 },
-    { entity: 'Computer', foreignKey: 'UserId', parentEntity: 'User', controlsQuantity: false, minChildren: 3, maxChildren: 3 }
+    { entity: 'Account', foreignKey: 'UserId', parentEntity: 'User', kind: RelationshipKind.Quantity, minChildren: 1, maxChildren: 1 },
+    { entity: 'Computer', foreignKey: 'AccountId', parentEntity: 'Account', kind: RelationshipKind.Quantity, minChildren: 2, maxChildren: 5 },
+    { entity: 'Computer', foreignKey: 'UserId', parentEntity: 'User', kind: RelationshipKind.Ancestor, minChildren: 3, maxChildren: 3 }
   ];
   return plan;
 };
@@ -27,10 +30,11 @@ test('quantity bounds follow the driving chain, not reference edges', () => {
   assert.deepEqual(rowBounds(plan, 'Computer'), { min: 0, max: 5000 });
 });
 
-test('child-only runs retain mappings but use the explicit root count', () => {
+test('child-only runs keep mappings but use the explicit row count', () => {
   const plan = graph();
   plan.tables.get('User').selected = false;
   plan.tables.get('Account').selected = false;
+  plan.tables.get('Product').selected = false;
   plan.tables.get('Computer').rowCount = 17;
   assert.deepEqual(rowBounds(plan, 'Computer'), { min: 17, max: 17 });
   const request = buildRequest(plan, 'target');
@@ -38,52 +42,26 @@ test('child-only runs retain mappings but use the explicit root count', () => {
   assert.equal(request.relationships.length, 3);
 });
 
-test('JSON round-trip preserves selections, ranges, positions and connections', () => {
+test('save then load preserves selections, ranges, positions and relationships', () => {
   const plan = graph();
   plan.tables.get('Account').position = { x: 617, y: 281 };
   plan.tables.get('Computer').selected = false;
-  const saved = serializeGraph(plan);
-  assert.equal(serializeGraph(parseGraph(saved, model)), saved);
+  const saved = toGraphFile(plan);
+  assert.deepEqual(toGraphFile(fromGraphFile(saved, model)), saved);
 });
 
-test('invalid imports leave the existing plan untouched', () => {
-  const plan = graph();
-  const before = serializeGraph(plan);
-  const invalid = JSON.parse(before);
-  invalid.relationships[0].foreignKey = 'Name';
-  assert.throws(() => parseGraph(JSON.stringify(invalid), model), /GUID/);
-  assert.equal(serializeGraph(plan), before);
-  assert.throws(() => parseGraph('{', model), /JSON/);
-  invalid.version = 100;
-  assert.throws(() => parseGraph(JSON.stringify(invalid), model), /version/);
+test('tables removed from the model are dropped from a saved graph', () => {
+  const saved = toGraphFile(graph());
+  const smaller = { entities: model.entities.filter(entity => entity.id !== 'Account') };
+  const plan = fromGraphFile(saved, smaller);
+  assert.equal(plan.tables.has('Account'), false);
+  assert.deepEqual(plan.relationships.map(edge => edge.foreignKey), ['UserId']);
 });
 
-test('duplicate property mappings and quantity parents are rejected', () => {
+test('new connections default to quantity, then ancestor, then random', () => {
   const plan = graph();
-  plan.relationships.push({ ...plan.relationships[0] });
-  assert.throws(() => buildRequest(plan, 'target'), /one relationship/);
-  plan.relationships.pop();
-  plan.relationships[2].controlsQuantity = true;
-  assert.throws(() => buildRequest(plan, 'target'), /one parent/);
-});
-
-test('unknown imported tables and invalid ranges are rejected', () => {
-  const data = JSON.parse(serializeGraph(graph()));
-  data.tables[0].entity = 'Unknown';
-  assert.throws(() => parseGraph(JSON.stringify(data), model), /Unknown table/);
-  const plan = graph();
-  plan.relationships[1].minChildren = 6;
-  assert.throws(() => buildRequest(plan, 'target'), /minimum/);
-});
-
-test('range values must fit the backend integer contract', () => {
-  const plan = graph();
-  plan.relationships[1].maxChildren = 2147483648;
-  assert.throws(() => buildRequest(plan, 'target'), /2,147,483,647|2147483647/);
-});
-
-test('a selected reference must follow the selected quantity chain', () => {
-  const plan = graph();
-  plan.tables.get('Account').selected = false;
-  assert.throws(() => buildRequest(plan, 'target'), /ancestor/);
+  plan.relationships = plan.relationships.slice(0, 2);
+  assert.equal(defaultKind(plan, 'Product', 'User'), RelationshipKind.Quantity);
+  assert.equal(defaultKind(plan, 'Computer', 'User'), RelationshipKind.Ancestor);
+  assert.equal(defaultKind(plan, 'Computer', 'Product'), RelationshipKind.Random);
 });

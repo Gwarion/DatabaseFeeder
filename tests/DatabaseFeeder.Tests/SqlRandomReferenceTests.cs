@@ -1,3 +1,7 @@
+using DatabaseFeeder.Tests.Fixtures;
+using DatabaseFeeder.WebApp.Backend.Execution;
+using DatabaseFeeder.WebApp.Backend.Generation;
+using DatabaseFeeder.WebApp.Backend.Model;
 using Microsoft.EntityFrameworkCore;
 
 namespace DatabaseFeeder.Tests;
@@ -11,17 +15,15 @@ public sealed class SqlRandomReferenceTests
         await database.InitializeAsync();
         var context = database.Context;
         var model = ModelInspector.Inspect(context.Model);
-        var customer = model.Entity("Customer").Id;
-        var order = model.Entity("Order").Id;
-        var product = model.Entity("Product").Id;
-        var line = model.Entity("OrderLine").Id;
-        var runId = Guid.NewGuid();
-        var plan = GenerationPlan.Create(model, new(database.Name,
+        var customer = model.Named("Customer").Id;
+        var order = model.Named("Order").Id;
+        var product = model.Named("Product").Id;
+        var line = model.Named("OrderLine").Id;
+        var plan = GenerationPlanner.CreatePlan(model, new(database.Name,
             [new(line, 1), new(order, 1), new(product, 17), new(customer, 1000)],
-            [new(order, "CustomerId", customer, true, 2, 2), new(line, "OrderId", order, true, 3, 3),
-             new(line, "ProductId", product, false, ReferenceMode: "random")]), runId);
-        var writer = new SqlBulkWriter(new StubFeederMetadata(model, database.ConnectionString));
-        await writer.WriteAsync(runId, database.Name, plan, _ => { }, CancellationToken.None);
+            [new(order, "CustomerId", customer, RelationshipKind.Quantity, 2, 2), new(line, "OrderId", order, RelationshipKind.Quantity, 3, 3),
+             new(line, "ProductId", product, RelationshipKind.Random)]));
+        await SqlBulkWriter.WriteAsync(database.ConnectionString, plan, _ => { }, CancellationToken.None);
 
         Assert.Equal(6000, await context.OrderLines.CountAsync());
         Assert.Equal(6000, await context.OrderLines.Join(context.Orders,

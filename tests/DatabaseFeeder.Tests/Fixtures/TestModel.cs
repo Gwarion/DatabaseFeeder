@@ -1,22 +1,32 @@
+using DatabaseFeeder.Mock;
+using DatabaseFeeder.WebApp.Backend.Generation;
+using DatabaseFeeder.WebApp.Backend.Model;
 using Microsoft.EntityFrameworkCore;
-namespace DatabaseFeeder.Tests;
+
+namespace DatabaseFeeder.Tests.Fixtures;
 
 internal static class TestModel
 {
+    public const string MetadataOnlyConnection = "Server=localhost;Database=metadata_only;Integrated Security=true";
+
     public static FeederModel Create()
     {
-        using var context = new DatabaseFeeder.Mock.MockDbContext(new Microsoft.EntityFrameworkCore.DbContextOptionsBuilder<DatabaseFeeder.Mock.MockDbContext>()
-            .UseSqlServer("Server=localhost;Database=metadata_only;Integrated Security=true").Options);
+        using var context = new MockDbContext(new DbContextOptionsBuilder<MockDbContext>().UseSqlServer(MetadataOnlyConnection).Options);
         return ModelInspector.Inspect(context.Model);
     }
 
-    public static EntityMetadata Entity(this FeederModel model, string name) => model.Entities.Single(e => e.Name == name);
+    public static EntityMetadata Named(this FeederModel model, string name) => model.Entities.Single(entity => entity.Name == name);
 
     public static List<RelationshipRequest> OwnershipGraph(FeederModel model, int minimum = 0, int maximum = 5) =>
     [
-        new(model.Entity("Account").Id, "UserId", model.Entity("User").Id, true, minimum, maximum),
-        new(model.Entity("Computer").Id, "AccountId", model.Entity("Account").Id, true, minimum, maximum),
-        new(model.Entity("Computer").Id, "UserId", model.Entity("User").Id, false)
+        new(model.Named("Account").Id, "UserId", model.Named("User").Id, RelationshipKind.Quantity, minimum, maximum),
+        new(model.Named("Computer").Id, "AccountId", model.Named("Account").Id, RelationshipKind.Quantity, minimum, maximum),
+        new(model.Named("Computer").Id, "UserId", model.Named("User").Id, RelationshipKind.Ancestor)
     ];
-}
 
+    public static object GenerateValue(PlannedTable table, string property, int row) =>
+        ColumnValueGenerator.Generate(table.Entity.Properties.Single(item => item.Name == property), table, row);
+
+    public static Guid[] GenerateGuidColumn(PlannedTable table, string property) =>
+        [.. Enumerable.Range(0, table.RowCount).Select(row => Assert.IsType<Guid>(GenerateValue(table, property, row)))];
+}

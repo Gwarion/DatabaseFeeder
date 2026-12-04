@@ -1,26 +1,20 @@
-using DatabaseFeeder;
 using DatabaseFeeder.Mock;
+using DatabaseFeeder.WebApp.Backend.Configuration;
 using DatabaseFeeder.WebApp.Endpoints;
 using DatabaseFeeder.WebApp.Initialization;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
-var connectionString = builder.Configuration.GetConnectionString("Database");
-if (string.IsNullOrWhiteSpace(connectionString))
-{
-    throw new InvalidOperationException("Configure ConnectionStrings:Database in appsettings.json or environment variables before starting DatabaseFeeder.");
-}
 
-builder.Services.AddDbContextPool<MockDbContext>(options => options.UseSqlServer(connectionString));
+builder.Services.AddDbContextPool<MockDbContext>(options => options.UseSqlServer(builder.Configuration.GetConnectionString("Database")));
 builder.Services.AddDatabaseFeeder<MockDbContext>();
 
 var app = builder.Build();
 
-if (builder.Configuration.GetValue<bool>("Sample:InitializeDatabase"))
-{
+if (builder.Configuration.GetValue<bool>(SampleDatabase.InitializeSetting))
     await SampleDatabase.InitializeAsync(app.Services);
-}
 
+app.UseExceptionHandler();
 app.UseDefaultFiles();
 app.UseStaticFiles();
 app.MapDatabaseFeeder();

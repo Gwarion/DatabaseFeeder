@@ -1,7 +1,14 @@
-namespace DatabaseFeeder;
-internal sealed record PlannedTable(EntityMetadata Entity, TableRequest Request, long RowCount)
+using DatabaseFeeder.WebApp.Backend.Model;
+
+namespace DatabaseFeeder.WebApp.Backend.Generation;
+
+/// <summary>For a quantity child, ParentRows[row] is the row of <see cref="QuantityParent"/> that owns that row.</summary>
+internal sealed record PlannedTable(
+    EntityMetadata Entity,
+    Guid[] PrimaryKeys,
+    PlannedTable QuantityParent,
+    int[] ParentRows,
+    IReadOnlyList<PlannedForeignKey> ForeignKeys)
 {
-    public PlannedTable? QuantityParent { get; init; }
-    public ChildRowMap? ParentRows { get; init; }
-    public IReadOnlyList<PlannedRelationship> Relationships { get; init; } = [];
+    public int RowCount => PrimaryKeys.Length;
 }

@@ -1,5 +1,6 @@
 export const byId = id => document.getElementById(id);
 export const formatNumber = value => new Intl.NumberFormat().format(value);
+export const formatBounds = ({ min, max }) => min === max ? formatNumber(min) : `${formatNumber(min)}–${formatNumber(max)}`;
 
 export function element(tag, text, className) {
   const node = document.createElement(tag);
@@ -22,8 +23,8 @@ export function field(label, control) {
   return wrapper;
 }
 
-export function positiveInteger(id, value) {
+export function integerInput(id, value, min) {
   const input = element('input');
-  Object.assign(input, { id, type: 'number', min: '1', step: '1', value });
+  Object.assign(input, { id, type: 'number', min: String(min), step: '1', value });
   return input;
 }

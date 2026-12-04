@@ -1,7 +1,9 @@
-import { element, formatNumber } from './controls.js';
-import { guidProperties, rowBounds } from '../plan.js';
+import { element } from './controls.js';
+import { guidProperties, rowBounds, isWritableForeignKey } from '../plan.js';
+import { formatBounds } from './controls.js';
 
-export function createEntityCard(entity, table, active, busy, onSelect, onOpen, plan) {
+export function createEntityCard({ plan, entity, active, onSelect, onOpen }) {
+  const table = plan.tables.get(entity.id);
   const card = element('article', undefined, `entity-card${table.selected ? ' selected' : ''}${active ? ' active' : ''}`);
   card.dataset.entity = entity.id;
   card.style.left = `${table.position.x}px`;
@@ -9,7 +11,7 @@ export function createEntityCard(entity, table, active, busy, onSelect, onOpen, 
   const heading = element('div', undefined, 'card-heading');
   heading.dataset.dragHandle = '';
   const check = element('input');
-  Object.assign(check, { type: 'checkbox', checked: table.selected, disabled: busy });
+  Object.assign(check, { type: 'checkbox', checked: table.selected });
   check.setAttribute('aria-label', `Generate ${entity.schema}.${entity.table}`);
   check.addEventListener('change', () => onSelect(entity.id, check.checked));
   const title = element('button', entity.table, 'card-title');
@@ -22,7 +24,7 @@ export function createEntityCard(entity, table, active, busy, onSelect, onOpen, 
   for (const property of guidProperties(entity)) {
     const row = element('div', undefined, 'guid-row');
     const port = element('button', property.primaryKey ? '◆' : '○', `port ${property.primaryKey ? 'primary' : 'foreign'}`);
-    Object.assign(port, { type: 'button', disabled: busy || (!property.primaryKey && property.generated) });
+    Object.assign(port, { type: 'button', disabled: isReadOnlyForeignKey(property) });
     port.dataset.entity = entity.id;
     port.dataset.property = property.name;
     port.dataset.primary = String(property.primaryKey);
@@ -31,9 +33,8 @@ export function createEntityCard(entity, table, active, busy, onSelect, onOpen, 
     const name = element('span', property.column, 'property-name');
     name.title = property.name;
     row.append(property.primaryKey ? name : port, property.primaryKey ? port : name);
-    if (!property.primaryKey && !property.generated) {
-      const edge = plan.relationships.find(edge => edge.entity === entity.id && edge.foreignKey === property.name);
-      if (!edge || !plan.tables.get(edge.parentEntity)?.selected) row.append(element('small', 'Random GUID', 'guid-state'));
+    if (isWritableForeignKey(property) && !isMappedToSelectedParent(plan, entity, property)) {
+      row.append(element('small', 'Random GUID', 'guid-state'));
     }
     card.append(row);
   }
@@ -43,13 +44,16 @@ export function createEntityCard(entity, table, active, busy, onSelect, onOpen, 
   return card;
 }
 
+function isMappedToSelectedParent(plan, entity, property) {
+  const edge = plan.relationships.find(edge => edge.entity === entity.id && edge.foreignKey === property.name);
+  return edge && plan.tables.get(edge.parentEntity).selected;
+}
+
 export function updateCardCounts(canvas, plan) {
   for (const node of canvas.querySelectorAll('[data-count]')) {
     const id = node.dataset.count;
-    if (!plan.tables.get(id).selected) { node.textContent = 'Not selected'; continue; }
-    try {
-      const bounds = rowBounds(plan, id);
-      node.textContent = `${formatNumber(bounds.min)}${bounds.min === bounds.max ? '' : `–${formatNumber(bounds.max)}`} rows`;
-    } catch { node.textContent = 'Check relationship'; }
+    node.textContent = plan.tables.get(id).selected ? `${formatBounds(rowBounds(plan, id))} rows` : 'Not selected';
   }
 }
+
+const isReadOnlyForeignKey = property => !property.primaryKey && property.generated;

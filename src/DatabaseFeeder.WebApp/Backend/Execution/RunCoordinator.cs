@@ -1,122 +1,86 @@
-using Microsoft.Extensions.Hosting;
+using DatabaseFeeder.WebApp.Backend.Generation;
+using DatabaseFeeder.WebApp.Backend.Model;
 
-namespace DatabaseFeeder;
+namespace DatabaseFeeder.WebApp.Backend.Execution;
 
-internal sealed class RunCoordinator(IFeederMetadata metadata, DatabaseCatalog catalog, SqlBulkWriter writer, IHostApplicationLifetime lifetime) : IRunCoordinator, IHostedService
+/// <summary>Runs one generation at a time in the background and keeps the latest runs in memory for progress polling.</summary>
+internal sealed class RunCoordinator(FeederModel model)
 {
-    private const int HistoryLimit = 20;
-    private readonly object gate = new();
-    private readonly Dictionary<Guid, RunState> runs = [];
+    private const int MaxRunsKept = 20;
+
+    private readonly Lock runsLock = new();
+    private readonly Dictionary<Guid, Run> runs = [];
     private Task activeTask = Task.CompletedTask;
 
+    /// <summary>Starts the run in the background, or returns null when another run is still active.</summary>
     public RunSnapshot Start(RunRequest request)
     {
-        lock (gate)
+        var plan = GenerationPlanner.CreatePlan(model, request);
+        var snapshot = new RunSnapshot(Guid.NewGuid(), RunStatus.Queued, 0, plan.Sum(table => (long)table.RowCount), null, DateTimeOffset.UtcNow, null);
+        var run = new Run { Snapshot = snapshot };
+
+        lock (runsLock)
         {
             if (!activeTask.IsCompleted)
-            {
-                throw new RunAlreadyActiveException();
-            }
+                return null;
 
-            lifetime.ApplicationStopping.ThrowIfCancellationRequested();
-            var id = Guid.NewGuid();
-            var plan = GenerationPlan.Create(metadata.GetModel(), request, id, lifetime.ApplicationStopping);
-            TrimHistory();
-            var snapshot = new RunSnapshot(id, "queued", 0, plan.Sum(table => table.RowCount), null, DateTimeOffset.UtcNow, null);
-            var state = new RunState(snapshot, CancellationTokenSource.CreateLinkedTokenSource(lifetime.ApplicationStopping));
-            runs.Add(id, state);
-            activeTask = Task.Run(() => ExecuteAsync(state, request.Database, plan));
-            return snapshot;
+            if (runs.Count >= MaxRunsKept)
+                runs.Remove(runs.Values.MinBy(old => old.Snapshot.StartedAt).Snapshot.Id);
+
+            runs.Add(snapshot.Id, run);
+            activeTask = Task.Run(() => ExecuteAsync(run, model.ConnectionStringFor(request.Database), plan));
         }
+
+        return snapshot;
     }
 
-    public RunSnapshot? Find(Guid id)
+    public RunSnapshot Find(Guid id)
     {
-        lock (gate)
-        {
+        lock (runsLock)
             return runs.GetValueOrDefault(id)?.Snapshot;
-        }
     }
 
     public bool Cancel(Guid id)
     {
-        lock (gate)
+        lock (runsLock)
         {
-            if (!runs.TryGetValue(id, out var state))
-            {
+            if (!runs.TryGetValue(id, out var run))
                 return false;
-            }
 
-            if (state.Snapshot.FinishedAt == null)
-            {
-                state.Cancellation.Cancel();
-            }
-
+            run.Cancellation.Cancel();
             return true;
         }
     }
 
-    public Task StartAsync(CancellationToken cancellationToken) => Task.CompletedTask;
-
-    public async Task StopAsync(CancellationToken cancellationToken)
+    private static async Task ExecuteAsync(Run run, string connectionString, IReadOnlyList<PlannedTable> plan)
     {
-        Task running;
-        lock (gate)
-        {
-            running = activeTask;
-        }
-        await running.WaitAsync(cancellationToken);
-    }
+        var token = run.Cancellation.Token;
 
-    private void TrimHistory()
-    {
-        foreach (var old in runs.Values.OrderBy(run => run.Snapshot.StartedAt).Take(Math.Max(0, runs.Count - HistoryLimit + 1)).ToArray())
-        {
-            runs.Remove(old.Snapshot.Id);
-        }
-    }
-
-    private async Task ExecuteAsync(RunState state, string database, IReadOnlyList<PlannedTable> plan)
-    {
         try
         {
-            Update(state, snapshot => snapshot with { Status = "running" });
-            var available = await catalog.GetDatabasesAsync(state.Cancellation.Token);
-            if (!available.Contains(database, StringComparer.Ordinal))
-            {
-                throw new ArgumentException("The selected database is not an accessible, writable user database.");
-            }
-
-            await writer.WriteAsync(state.Snapshot.Id, database, plan,
-                count => Update(state, snapshot => snapshot with { RowsInserted = snapshot.RowsInserted + count }), state.Cancellation.Token);
-            Complete(state, "completed");
+            run.Snapshot = run.Snapshot with { Status = RunStatus.Running };
+            await SqlBulkWriter.WriteAsync(connectionString, plan, AddRowsWritten, token);
+            Complete(RunStatus.Completed);
         }
-        catch (OperationCanceledException) when (state.Cancellation.IsCancellationRequested)
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
-            Complete(state, "cancelled");
+            Complete(RunStatus.Cancelled);
         }
         catch (Exception exception)
         {
-            Complete(state, "failed", exception.Message);
+            Complete(RunStatus.Failed, exception.Message);
         }
-        finally
-        {
-            lock (gate)
-            {
-                state.Cancellation.Dispose();
-            }
-        }
+
+        void AddRowsWritten(int count) => run.Snapshot = run.Snapshot with { RowsInserted = run.Snapshot.RowsInserted + count };
+
+        void Complete(RunStatus status, string error = null) =>
+            run.Snapshot = run.Snapshot with { Status = status, Error = error, FinishedAt = DateTimeOffset.UtcNow };
     }
 
-    private void Complete(RunState state, string status, string? error = null) =>
-        Update(state, snapshot => snapshot with { Status = status, Error = error, FinishedAt = DateTimeOffset.UtcNow });
-
-    private void Update(RunState state, Func<RunSnapshot, RunSnapshot> update)
+    /// <summary>Only the background task replaces <see cref="Snapshot"/>: swapping an immutable record is atomic, so readers need no lock.</summary>
+    private sealed class Run
     {
-        lock (gate)
-        {
-            state.Snapshot = update(state.Snapshot);
-        }
+        public RunSnapshot Snapshot { get; set; }
+        public CancellationTokenSource Cancellation { get; } = new();
     }
-
 }

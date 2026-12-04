@@ -1,4 +1,4 @@
-namespace DatabaseFeeder.Tests;
+namespace DatabaseFeeder.Tests.Fixtures;
 
 public sealed class SqlServerFactAttribute : FactAttribute
 {

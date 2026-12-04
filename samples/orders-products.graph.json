@@ -1,5 +1,4 @@
 {
-  "version": 1,
   "tables": [
     {
       "entity": "DatabaseFeeder.Mock.User",
@@ -70,28 +69,25 @@
       "entity": "DatabaseFeeder.Mock.Order",
       "foreignKey": "CustomerId",
       "parentEntity": "DatabaseFeeder.Mock.Customer",
-      "controlsQuantity": true,
+      "kind": "quantity",
       "minChildren": 0,
-      "maxChildren": 5,
-      "referenceMode": "ancestor"
+      "maxChildren": 5
     },
     {
       "entity": "DatabaseFeeder.Mock.OrderLine",
       "foreignKey": "OrderId",
       "parentEntity": "DatabaseFeeder.Mock.Order",
-      "controlsQuantity": true,
+      "kind": "quantity",
       "minChildren": 3,
-      "maxChildren": 3,
-      "referenceMode": "ancestor"
+      "maxChildren": 3
     },
     {
       "entity": "DatabaseFeeder.Mock.OrderLine",
       "foreignKey": "ProductId",
       "parentEntity": "DatabaseFeeder.Mock.Product",
-      "controlsQuantity": false,
+      "kind": "random",
       "minChildren": 3,
-      "maxChildren": 3,
-      "referenceMode": "random"
+      "maxChildren": 3
     }
   ]
 }

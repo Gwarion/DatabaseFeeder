@@ -1,123 +1,68 @@
-using System.Data;
+using DatabaseFeeder.WebApp.Backend.Generation;
+using DatabaseFeeder.WebApp.Backend.Model;
 using Microsoft.Data.SqlClient;
-using Microsoft.EntityFrameworkCore;
+using System.Data;
 
-namespace DatabaseFeeder;
+namespace DatabaseFeeder.WebApp.Backend.Execution;
 
-internal sealed class SqlBulkWriter(IFeederMetadata metadata)
+internal static class SqlBulkWriter
 {
-    private const int BatchSize = 5000;
+    private const int BatchSize = 5_000;
+    private const int NoTimeout = 0;
+    private const SqlBulkCopyOptions CopyOptions = SqlBulkCopyOptions.TableLock | SqlBulkCopyOptions.KeepNulls;
 
-    public async Task WriteAsync(Guid runId, string database, IReadOnlyList<PlannedTable> plan, Action<long> progress, CancellationToken cancellationToken)
+    public static async Task WriteAsync(string connectionString, IReadOnlyList<PlannedTable> plan, Action<int> onRowsWritten, CancellationToken cancellationToken)
     {
-        var builder = new SqlConnectionStringBuilder(metadata.GetConnectionString()) { InitialCatalog = database };
-        await using var connection = new SqlConnection(builder.ConnectionString);
+        await using var connection = new SqlConnection(connectionString);
         await connection.OpenAsync(cancellationToken);
+
         foreach (var table in plan)
-        {
-            await SqlSchemaValidator.ValidateAsync(connection, table.Entity, cancellationToken);
-        }
-        var random = new Random();
-        foreach (var table in plan)
-        {
-            await WriteTableAsync(connection, table, runId, random, progress, cancellationToken);
-        }
+            await WriteTableAsync(connection, table, onRowsWritten, cancellationToken);
     }
 
-    private static async Task WriteTableAsync(SqlConnection connection, PlannedTable table, Guid runId, Random random, Action<long> progress, CancellationToken cancellationToken)
+    private static async Task WriteTableAsync(SqlConnection connection, PlannedTable table, Action<int> onRowsWritten, CancellationToken cancellationToken)
     {
-        var properties = table.Entity.Properties.Where(property => !property.Generated).ToArray();
-        var factories = properties.Select(property => CreateProviderFactory(property, table, runId, random)).ToArray();
-        using var batch = CreateBatch(properties);
-        using var bulk = new SqlBulkCopy(connection, SqlBulkCopyOptions.TableLock | SqlBulkCopyOptions.KeepNulls, null)
+        var properties = table.Entity.WritableProperties.ToArray();
+
+        using var bulk = new SqlBulkCopy(connection, CopyOptions, null)
         {
-            DestinationTableName = $"{Quote(table.Entity.Schema)}.{Quote(table.Entity.Table)}",
+            DestinationTableName = $"{QuoteIdentifier(table.Entity.Schema)}.{QuoteIdentifier(table.Entity.Table)}",
             BatchSize = BatchSize,
-            BulkCopyTimeout = 0
+            BulkCopyTimeout = NoTimeout
         };
+
         foreach (var property in properties)
-        {
             bulk.ColumnMappings.Add(property.Column, property.Column);
-        }
-        for (long offset = 0; offset < table.RowCount;)
+
+        foreach (var rows in Enumerable.Range(0, table.RowCount).Chunk(BatchSize))
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            var count = (int)Math.Min(BatchSize, table.RowCount - offset);
-            FillBatch(batch, factories, offset, count, cancellationToken);
+            using var batch = new DataTable();
+
+            foreach (var property in properties)
+                batch.Columns.Add(property.Column, typeof(object));
+
+            foreach (var row in rows)
+                batch.Rows.Add([.. properties.Select(property => ToDatabaseValue(property, table, row))]);
+
             await bulk.WriteToServerAsync(batch, cancellationToken);
-            progress(count);
-            offset += count;
+            onRowsWritten(rows.Length);
         }
     }
 
-    private static DataTable CreateBatch(IEnumerable<PropertyMetadata> properties)
+    private static object ToDatabaseValue(PropertyMetadata property, PlannedTable table, int row)
     {
-        var batch = new DataTable();
-        foreach (var property in properties)
+        var value = ColumnValueGenerator.Generate(property, table, row);
+        var converter = property.EfProperty.GetTypeMapping().Converter;
+
+        return (converter is null ? value : converter.ConvertToProvider(value)) switch
         {
-            var type = property.Property.GetTypeMapping().Converter?.ProviderClrType ?? property.Property.ClrType;
-            type = Nullable.GetUnderlyingType(type) ?? type;
-            if (type.IsEnum)
-            {
-                type = Enum.GetUnderlyingType(type);
-            }
-
-            if (type == typeof(DateOnly))
-            {
-                type = typeof(DateTime);
-            }
-
-            if (type == typeof(TimeOnly))
-            {
-                type = typeof(TimeSpan);
-            }
-
-            batch.Columns.Add(property.Column, type);
-        }
-        return batch;
-    }
-
-    private static Func<long, object> CreateProviderFactory(PropertyMetadata property, PlannedTable table, Guid runId, Random random)
-    {
-        var generate = RandomValueGenerator.CreateFactory(property, table, runId, random);
-        var converter = property.Property.GetTypeMapping().Converter;
-        return index =>
-        {
-            var value = generate(index);
-            if (converter != null)
-            {
-                value = converter.ConvertToProvider(value);
-            }
-
-            return value switch
-            {
-                null => DBNull.Value,
-                DateOnly date => date.ToDateTime(TimeOnly.MinValue),
-                TimeOnly time => time.ToTimeSpan(),
-                Enum enumeration => Convert.ChangeType(enumeration, Enum.GetUnderlyingType(enumeration.GetType())),
-                _ => value
-            };
+            null => DBNull.Value,
+            DateOnly date => date.ToDateTime(TimeOnly.MinValue),
+            TimeOnly time => time.ToTimeSpan(),
+            Enum enumeration => Convert.ChangeType(enumeration, Enum.GetUnderlyingType(enumeration.GetType())),
+            var converted => converted
         };
     }
 
-    private static void FillBatch(DataTable batch, Func<long, object>[] factories, long offset, int count, CancellationToken cancellationToken)
-    {
-        batch.Clear();
-        for (var index = 0; index < count; index++)
-        {
-            if (index % 256 == 0)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-            }
-
-            var values = new object[factories.Length];
-            for (var column = 0; column < factories.Length; column++)
-            {
-                values[column] = factories[column](offset + index);
-            }
-            batch.Rows.Add(values);
-        }
-    }
-
-    private static string Quote(string value) => "[" + value.Replace("]", "]]", StringComparison.Ordinal) + "]";
+    private static string QuoteIdentifier(string identifier) => $"[{identifier.Replace("]", "]]")}]";
 }

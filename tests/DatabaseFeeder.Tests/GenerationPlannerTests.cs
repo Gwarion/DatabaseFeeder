@@ -1,0 +1,75 @@
+using DatabaseFeeder.Tests.Fixtures;
+using DatabaseFeeder.WebApp.Backend.Generation;
+using DatabaseFeeder.WebApp.Backend.Model;
+
+namespace DatabaseFeeder.Tests;
+
+public sealed class GenerationPlannerTests
+{
+    private readonly FeederModel model = TestModel.Create();
+
+    [Fact]
+    public void ChildFirstRequestIsOrderedAndUsesThreeChildrenPerParent()
+    {
+        var parent = model.Named("Customer");
+        var child = model.Named("Order");
+
+        var plan = GenerationPlanner.CreatePlan(model, new("target", [new(child.Id, 999), new(parent.Id, 7)],
+            [new(child.Id, "CustomerId", parent.Id, RelationshipKind.Quantity)]));
+
+        Assert.Equal([parent.Id, child.Id], plan.Select(table => table.Entity.Id));
+        Assert.Equal([7, 21], plan.Select(table => table.RowCount));
+    }
+
+    [Fact]
+    public void ChildOnlySelectionUsesItsOwnRowCount()
+    {
+        var table = Assert.Single(GenerationPlanner.CreatePlan(model, new("target", [new(model.Named("Computer").Id, 17)], TestModel.OwnershipGraph(model))));
+        Assert.Equal(17, table.RowCount);
+        Assert.Empty(table.ForeignKeys);
+    }
+
+    [Fact]
+    public void SelectedIntermediateBecomesRootWhenItsParentIsUnselected()
+    {
+        var plan = GenerationPlanner.CreatePlan(model, new("target", [new(model.Named("Computer").Id, 999), new(model.Named("Account").Id, 11)],
+            TestModel.OwnershipGraph(model, 2, 2)));
+
+        Assert.Equal([11, 22], plan.Select(table => table.RowCount));
+    }
+
+    [Fact]
+    public void ZeroChildrenProducesEmptyDescendants()
+    {
+        var plan = GenerationPlanner.CreatePlan(model, OwnershipRequest(TestModel.OwnershipGraph(model, 0, 0)));
+        Assert.Equal([10, 0, 0], plan.Select(table => table.RowCount));
+    }
+
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(2, 7)]
+    [InlineData(3, 3)]
+    public void ChildrenAreContiguousPerParentAndWithinRange(int minimum, int maximum)
+    {
+        const int parentCount = 4097;
+        var account = GenerationPlanner.CreatePlan(model, new("target", [new(model.Named("User").Id, parentCount), new(model.Named("Account").Id, 1)],
+            TestModel.OwnershipGraph(model, minimum, maximum))).Single(table => table.Entity.Name == "Account");
+
+        Assert.Equal(account.ParentRows.Order(), account.ParentRows);
+        var counts = account.ParentRows.CountBy(row => row).ToDictionary();
+        for (var parent = 0; parent < parentCount; parent++)
+            Assert.InRange(counts.GetValueOrDefault(parent), minimum, maximum);
+    }
+
+    [Fact]
+    public void CyclesAreReported()
+    {
+        var graph = TestModel.OwnershipGraph(model);
+        graph[0] = graph[0] with { ParentEntity = model.Named("Computer").Id };
+
+        Assert.Throws<InvalidOperationException>(() => GenerationPlanner.CreatePlan(model, OwnershipRequest(graph)));
+    }
+
+    private RunRequest OwnershipRequest(List<RelationshipRequest> graph) => new("target",
+        [new(model.Named("Computer").Id, 10), new(model.Named("Account").Id, 10), new(model.Named("User").Id, 10)], graph);
+}

@@ -5,6 +5,8 @@ namespace DatabaseFeeder.WebApp.Initialization;
 
 internal static class SampleDatabase
 {
+    public const string InitializeSetting = "Sample:InitializeDatabase";
+
     public static async Task InitializeAsync(IServiceProvider services)
     {
         await using var scope = services.CreateAsyncScope();
