@@ -9,6 +9,9 @@ public sealed class MockDbContext(DbContextOptions<MockDbContext> options) : DbC
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<Product> Products => Set<Product>();
     public DbSet<OrderLine> OrderLines => Set<OrderLine>();
+    public DbSet<User> Users => Set<User>();
+    public DbSet<Account> Accounts => Set<Account>();
+    public DbSet<Computer> Computers => Set<Computer>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -16,6 +19,11 @@ public sealed class MockDbContext(DbContextOptions<MockDbContext> options) : DbC
         ConfigureEntity(modelBuilder.Entity<Order>(), "Orders");
         ConfigureEntity(modelBuilder.Entity<Product>(), "Products");
         ConfigureEntity(modelBuilder.Entity<OrderLine>(), "OrderLines");
+        ConfigureEntity(modelBuilder.Entity<User>(), "Users");
+        ConfigureEntity(modelBuilder.Entity<Account>(), "Accounts");
+        ConfigureEntity(modelBuilder.Entity<Computer>(), "Computers");
+        modelBuilder.Entity<User>().Property(x => x.Name).HasMaxLength(120);
+        modelBuilder.Entity<Computer>().Property(x => x.Name).HasMaxLength(120);
         modelBuilder.Entity<Customer>().Property(x => x.Name).HasMaxLength(120);
         modelBuilder.Entity<Order>().Property(x => x.Status).HasConversion<byte>();
         modelBuilder.Entity<Order>().Property(x => x.Total).HasPrecision(18, 2);

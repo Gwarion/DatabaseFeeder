@@ -1,6 +1,6 @@
 namespace DatabaseFeeder;
 
-public interface IFeederMetadata
+internal interface IFeederMetadata
 {
     FeederModel GetModel();
     string GetConnectionString();

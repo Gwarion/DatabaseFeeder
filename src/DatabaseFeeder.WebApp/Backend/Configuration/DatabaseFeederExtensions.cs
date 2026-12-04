@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace DatabaseFeeder;
 
-public static class DatabaseFeederExtensions
+internal static class DatabaseFeederExtensions
 {
     public static IServiceCollection AddDatabaseFeeder<TContext>(this IServiceCollection services) where TContext : DbContext
     {

@@ -38,12 +38,11 @@ internal static class RandomValueGenerator
 
     internal static Func<long, object?> CreateFactory(PropertyMetadata property, PlannedTable table, Guid runId, Random random)
     {
-        if (property.PrimaryKey || table.Request.Parent?.ForeignKey == property.Name)
+        var relationship = table.Relationships.SingleOrDefault(relation => relation.ForeignKey == property.Name);
+        if (property.PrimaryKey || relationship != null)
         {
-            var parent = property.PrimaryKey ? null : table.Request.Parent;
-            var seed = CreateSeed(runId, parent?.Entity ?? table.Entity.Id);
-            var divisor = parent?.ChildrenPerParent ?? 1;
-            return index => GuidFromSeed(seed, index / divisor);
+            var seed = CreateSeed(runId, relationship?.ParentEntity ?? table.Entity.Id);
+            return index => GuidFromSeed(seed, relationship?.GetParentRow(index) ?? index);
         }
         var type = Nullable.GetUnderlyingType(property.Property.ClrType) ?? property.Property.ClrType;
         if (type.IsEnum)

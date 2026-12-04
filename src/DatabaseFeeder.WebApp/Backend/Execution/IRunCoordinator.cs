@@ -1,6 +1,6 @@
 namespace DatabaseFeeder;
 
-public interface IRunCoordinator
+internal interface IRunCoordinator
 {
     RunSnapshot Start(RunRequest request);
     RunSnapshot? Find(Guid id);

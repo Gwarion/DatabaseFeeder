@@ -14,7 +14,7 @@ public sealed class ModelInspectorTests
         using var context = Context();
         var model = ModelInspector.Inspect(context.Model);
 
-        Assert.Equal(4, model.Entities.Count);
+        Assert.Equal(7, model.Entities.Count);
         Assert.All(model.Entities, entity =>
         {
             Assert.Equal("sample", entity.Schema);
@@ -53,3 +53,4 @@ public sealed class ModelInspectorTests
         Assert.Contains(new RelationshipMetadata(Id("OrderLine"), "ProductId", Id("Product")), model.Relationships);
     }
 }
+

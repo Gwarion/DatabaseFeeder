@@ -15,7 +15,7 @@ public sealed class RandomValueGeneratorTests
         {
             foreach (var entity in model.Entities)
             {
-                var table = new PlannedTable(entity, new(entity.Id, 1000), 1000);
+                var table = Assert.Single(GenerationPlan.Create(model, new("target", [new(entity.Id, 1000)])));
                 var factory = RandomValueGenerator.CreateFactory(entity.Properties.Single(p => p.PrimaryKey), table, runId, new Random(42));
                 for (var row = 0; row < 1000; row++)
                 {
@@ -36,8 +36,10 @@ public sealed class RandomValueGeneratorTests
         var customer = model.Entities.Single(e => e.Name == "Customer");
         var order = model.Entities.Single(e => e.Name == "Order");
         var runId = Guid.NewGuid();
-        var parent = new PlannedTable(customer, new(customer.Id, 10), 10);
-        var child = new PlannedTable(order, new(order.Id, 1, new(customer.Id, "CustomerId", 4)), 40);
+        var plan = GenerationPlan.Create(model, new("target", [new(customer.Id, 10), new(order.Id, 1)],
+            [new(order.Id, "CustomerId", customer.Id, true, 4, 4)]), runId);
+        var parent = plan[0];
+        var child = plan[1];
         var parentKey = RandomValueGenerator.CreateFactory(customer.Properties.Single(p => p.PrimaryKey), parent, runId, new Random(42));
         var foreignKey = RandomValueGenerator.CreateFactory(order.Properties.Single(p => p.Name == "CustomerId"), child, runId, new Random(42));
 
@@ -51,8 +53,9 @@ public sealed class RandomValueGeneratorTests
     public void RandomValuesRespectMappedBoundsAndDefinedEnums()
     {
         using var context = new BoundedContext();
-        var entity = Assert.Single(ModelInspector.Inspect(context.Model).Entities);
-        var table = new PlannedTable(entity, new(entity.Id, 1000), 1000);
+        var model = ModelInspector.Inspect(context.Model);
+        var entity = Assert.Single(model.Entities);
+        var table = Assert.Single(GenerationPlan.Create(model, new("target", [new(entity.Id, 1000)])));
         var runId = Guid.NewGuid();
         var factories = entity.Properties.ToDictionary(p => p.Name,
             p => RandomValueGenerator.CreateFactory(p, table, runId, new Random(42)));
@@ -71,3 +74,4 @@ public sealed class RandomValueGeneratorTests
     private static MockDbContext Context() => new(new DbContextOptionsBuilder<MockDbContext>()
         .UseSqlServer("Server=localhost;Database=metadata_only;Integrated Security=true").Options);
 }
+

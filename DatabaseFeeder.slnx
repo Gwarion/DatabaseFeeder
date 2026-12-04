@@ -3,7 +3,6 @@
     <Project Path="samples/DatabaseFeeder.Mock/DatabaseFeeder.Mock.csproj" />
   </Folder>
   <Folder Name="/src/">
-    <Project Path="src/DatabaseFeeder/DatabaseFeeder.csproj" />
     <Project Path="src/DatabaseFeeder.WebApp/DatabaseFeeder.WebApp.csproj" />
   </Folder>
   <Folder Name="/tests/">

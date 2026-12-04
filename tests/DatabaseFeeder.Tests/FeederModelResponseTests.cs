@@ -15,7 +15,7 @@ public sealed class FeederModelResponseTests
             new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web));
         using var document = System.Text.Json.JsonDocument.Parse(json);
         var entities = document.RootElement.GetProperty("entities");
-        Assert.Equal(4, entities.GetArrayLength());
+        Assert.Equal(7, entities.GetArrayLength());
         foreach (var entity in entities.EnumerateArray())
         {
             Assert.False(entity.TryGetProperty("hasUnsupportedMapping", out _));
@@ -27,3 +27,4 @@ public sealed class FeederModelResponseTests
         }
     }
 }
+

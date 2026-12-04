@@ -25,8 +25,8 @@ public sealed class SqlBulkWriterTests
             var customer = model.Entities.Single(e => e.Name == "Customer");
             var order = model.Entities.Single(e => e.Name == "Order");
             var plan = GenerationPlan.Create(model, new(connection.InitialCatalog, [
-                new(order.Id, 1, new(customer.Id, "CustomerId")),
-                new(customer.Id, 1700)]));
+                new(order.Id, 1),
+                new(customer.Id, 1700)], [new(order.Id, "CustomerId", customer.Id, true)]));
             var writer = new SqlBulkWriter(new StubFeederMetadata(model, connection.ConnectionString));
             long written = 0;
             await writer.WriteAsync(Guid.NewGuid(), connection.InitialCatalog, plan, n => written += n, CancellationToken.None);
@@ -56,3 +56,4 @@ public sealed class SqlBulkWriterTests
         }
     }
 }
+

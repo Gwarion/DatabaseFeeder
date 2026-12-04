@@ -5,7 +5,8 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../DatabaseFeeder/DatabaseFeeder.csproj" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.15" />
     <ProjectReference Include="../../samples/DatabaseFeeder.Mock/DatabaseFeeder.Mock.csproj" />
   </ItemGroup>
 </Project>
+
