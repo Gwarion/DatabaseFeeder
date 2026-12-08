@@ -1,0 +1,19 @@
+/* Layout changes for narrow screens. */
+
+@media (max-width: 1150px) {
+  .workspace { grid-template-columns: 180px minmax(280px, 1fr); }
+  .editor { grid-column: 1 / -1; max-height: 400px; }
+  .graph-viewport { height: 440px; }
+  .table-list { max-height: 400px; }
+}
+
+@media (max-width: 650px) {
+  main { padding: 12px; }
+  .page-heading { flex-wrap: wrap; }
+  .file-actions { margin-left: 0; width: 100%; }
+  .database-panel { gap: 7px; }
+  .workspace { grid-template-columns: minmax(0, 1fr); }
+  .table-list { max-height: 150px; }
+  .graph-viewport { height: 380px; }
+  .graph-legend { font-size: 10px; }
+}

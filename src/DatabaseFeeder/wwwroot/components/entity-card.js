@@ -1,6 +1,10 @@
+/**
+ * A table card on the graph: heading with the selection checkbox, one row per GUID column, and the row count.
+ * A GUID row is also a connector: drag it onto a row of the other kind (key or reference) to link them.
+ */
 import { element, formatBounds } from './controls.js';
-import { guidProperties, rowBounds, isWritableForeignKey, relationshipOf } from '../plan.js';
-import { propertyHue, paintLink } from '../link-colors.js';
+import { guidProperties, rowBounds, isWritableForeignKey, relationshipOf } from '../core/plan.js';
+import { propertyHue, paintLink } from './link-colors.js';
 
 export function createEntityCard({ plan, entity, hues, active, onSelect, onOpen, onCount }) {
   const table = plan.tables.get(entity.id);
@@ -45,7 +49,6 @@ function createHeading(entity, table, onSelect, onOpen) {
   return heading;
 }
 
-/** A GUID row is its own connector: drag it onto a row of the other kind (key ↔ reference), from either side. */
 function createGuidRow(plan, entity, property, hues) {
   const linkable = property.primaryKey || isWritableForeignKey(property);
 

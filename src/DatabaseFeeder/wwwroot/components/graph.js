@@ -1,17 +1,18 @@
+/**
+ * The relationship graph: cards and lines, panning, moving cards, drawing links and zooming around the view's centre.
+ * The viewport scrolls a sizer as big as the zoomed canvas; the canvas keeps unzoomed coordinates and is scaled with CSS.
+ * A key and a reference can be dropped on each other either way; the reference always becomes the child.
+ */
 import { createEntityCard, updateCardCounts } from './entity-card.js';
 import { renderConnections, svgElement, rowGeometry, pointGeometry, linkPath } from './graph-connections.js';
 import { element } from './controls.js';
-import { CardLayout, Zoom } from '../constants.js';
-import { linkHues } from '../link-colors.js';
+import { CardLayout, Zoom } from '../core/constants.js';
+import { linkHues } from './link-colors.js';
 
 const MAIN_BUTTON = 0;
 
 const clampZoom = value => Math.min(Zoom.Max, Math.max(Zoom.Min, Math.round(value * 10) / 10));
 
-/**
- * The viewport scrolls a sizer that matches the zoomed canvas size;
- * the canvas itself keeps unzoomed coordinates and is scaled with a CSS transform.
- */
 export function createGraph(viewport, callbacks) {
   const svg = svgElement('svg');
   svg.classList.add('graph-lines');
@@ -51,7 +52,6 @@ export function createGraph(viewport, callbacks) {
     sizer.style.height = `${height * zoom}px`;
   }
 
-  /** Zooms around the centre of the viewport so the part being looked at stays in view. */
   function setZoom(value) {
     const next = clampZoom(value);
     if (next === zoom || !plan) return zoom;
@@ -127,7 +127,6 @@ export function createGraph(viewport, callbacks) {
     gesture.moved = true;
   }
 
-  /** A key and a reference can be dropped on each other in either direction; the reference is always the child. */
   function finishLink(event, { row: source, moved }) {
     const target = document.elementFromPoint(event.clientX, event.clientY)?.closest('.guid-row.linkable');
 

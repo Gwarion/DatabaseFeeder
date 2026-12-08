@@ -1,10 +1,10 @@
+/** Calls the feeder API under api/. A failed call throws an Error carrying the ProblemDetails detail, ready to show to the user. */
 import { ApiPath } from './constants.js';
 
 export const get = path => send(path);
 export const post = (path, body = {}) => send(path, { method: 'POST', body });
 export const put = (path, body) => send(path, { method: 'PUT', body });
 
-/** Errors come back as ProblemDetails JSON; its detail is shown to the user. */
 async function send(path, { method = 'GET', body } = {}) {
   const options = body === undefined
     ? { method }

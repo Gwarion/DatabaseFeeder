@@ -1,9 +1,12 @@
-import { get, post } from './api.js';
-import { ApiPath, POLL_INTERVAL_MS, RunMode } from './constants.js';
+/**
+ * Generate, Empty and Cancel: starts a run with the request built for that mode,
+ * then polls the server and shows its progress until it finishes.
+ */
+import { get, post } from './core/api.js';
+import { ApiPath, POLL_INTERVAL_MS, RunMode } from './core/constants.js';
 import { byId } from './components/controls.js';
 import { renderRunProgress } from './components/run-progress.js';
 
-/** getRequest(mode) builds the run request; Generate and Empty share the same progress ring and Cancel button. */
 export function bindExecution(getRequest, setRunning, showError) {
   async function pollRun() {
     try {

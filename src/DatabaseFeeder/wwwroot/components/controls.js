@@ -1,8 +1,11 @@
-import { CONFIRM_MS } from '../constants.js';
+/**
+ * Small DOM helpers shared by the page: element and form field creation, number formatting,
+ * and buttons that need a second click within a few seconds to confirm.
+ */
+import { CONFIRM_MS } from '../core/constants.js';
 
 export const byId = id => document.getElementById(id);
 
-/** For destructive buttons: the first click arms the button, a second click within a few seconds runs onConfirm. */
 export function bindConfirmButton(button, armedLabel, onConfirm) {
   const label = button.textContent;
   let disarmTimer;

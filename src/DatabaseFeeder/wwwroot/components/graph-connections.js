@@ -1,15 +1,15 @@
-import { RelationshipKind, RelationshipLabel, CardLayout } from '../constants.js';
-import { findEntity, isActive, isGuid } from '../plan.js';
+/**
+ * Draws the relationship lines between GUID rows, in unzoomed canvas units so they stay right at any zoom.
+ * A line leaves each row from the side facing the other; rows above each other loop out on the right.
+ */
+import { RelationshipKind, RelationshipLabel, CardLayout } from '../core/constants.js';
+import { findEntity, isActive, isGuid } from '../core/plan.js';
 
 const svgNamespace = 'http://www.w3.org/2000/svg';
 const activatesOnKey = event => event.key === 'Enter' || event.key === ' ';
 
 export const svgElement = tag => document.createElementNS(svgNamespace, tag);
 
-/**
- * Where a GUID row sits on the canvas, in unzoomed canvas units.
- * Offsets ignore the zoom transform, so lines stay correct at any zoom level.
- */
 export function rowGeometry(canvas, entity, property) {
   const row = [...canvas.querySelectorAll('.guid-row')]
     .find(row => row.dataset.entity === entity && row.dataset.property === property);
@@ -22,13 +22,8 @@ export function rowGeometry(canvas, entity, property) {
   return { card, left, right, center: (left + right) / 2, y: card.offsetTop + row.offsetTop + row.offsetHeight / 2 };
 }
 
-/** A free point (the pointer while dragging) shaped like a row geometry. */
 export const pointGeometry = ({ x, y }) => ({ card: null, left: x, right: x, center: x, y });
 
-/**
- * Leaves each row from the side facing the other one.
- * Rows of the same table, or of tables stacked above each other, loop out on the right instead.
- */
 export function linkPath(from, to) {
   if (overlapHorizontally(from, to)) {
     return curve({ x: from.right, y: from.y }, 1, { x: to.right, y: to.y }, 1);

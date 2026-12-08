@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createPlan, rowBounds, buildRequest, defaultKind } from '../../src/DatabaseFeeder/wwwroot/plan.js';
-import { toGraphFile, fromGraphFile } from '../../src/DatabaseFeeder/wwwroot/graph-file.js';
-import { RelationshipKind, RunMode } from '../../src/DatabaseFeeder/wwwroot/constants.js';
+import { createPlan, rowBounds, buildRequest, defaultKind } from '../../src/DatabaseFeeder/wwwroot/core/plan.js';
+import { toGraphFile, fromGraphFile } from '../../src/DatabaseFeeder/wwwroot/core/graph-file.js';
+import { RelationshipKind, RunMode } from '../../src/DatabaseFeeder/wwwroot/core/constants.js';
 
 const property = (name, primaryKey = false) => ({ name, type: 'Guid', primaryKey, generated: false });
 const model = { entities: [

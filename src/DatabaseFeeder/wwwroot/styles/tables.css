@@ -1,0 +1,73 @@
+/* The searchable table list in the left panel. */
+
+.panel-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px;
+}
+
+.table-filters {
+  padding: 0 10px 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.filter-toggle {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 9px;
+  color: var(--muted);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.table-list {
+  max-height: 480px;
+  overflow-y: auto;
+  padding: 5px;
+  scrollbar-width: thin;
+}
+
+.table-item {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+}
+
+.table-item + .table-item { margin-top: 2px; }
+.table-item.selected { background: #f4f7fc; }
+.table-item.active { background: #eaf1ff; border-color: #c7d9fc; }
+
+.table-select {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: 1;
+  min-width: 0;
+  padding: 6px 0;
+  color: inherit;
+  background: transparent;
+  text-align: left;
+  font-weight: 500;
+}
+
+.table-name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.table-schema {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 9px;
+  font-weight: 400;
+  flex-shrink: 0;
+  max-width: 35%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

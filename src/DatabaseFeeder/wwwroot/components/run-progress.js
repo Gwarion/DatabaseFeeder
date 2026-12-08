@@ -1,13 +1,13 @@
-import { RunMode, RunPhase, RunStatus } from '../constants.js';
+/**
+ * Shows the run's progress ring and texts, and tells the caller when the run has finished.
+ * The ring follows the current phase: rows deleted while emptying, then rows inserted while generating.
+ */
+import { RunMode, RunPhase, RunStatus } from '../core/constants.js';
 import { byId, formatNumber } from './controls.js';
 
 const PERCENT = 100;
 const capitalize = text => text[0].toUpperCase() + text.slice(1);
 
-/**
- * Shows the run's progress ring and returns true once the run has finished.
- * The ring follows the current phase: rows deleted while emptying, then rows inserted while generating.
- */
 export function renderRunProgress(run) {
   const finished = run.isFinished;
   const deleting = run.phase === RunPhase.Deleting;

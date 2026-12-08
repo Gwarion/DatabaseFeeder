@@ -1,3 +1,7 @@
+/**
+ * Shared constants: the enum values the API uses, API paths, defaults, graph card layout and zoom limits.
+ * Link hues start at LinkHue.Start and are spread around the colour wheel by the golden angle.
+ */
 export const RelationshipKind = { Quantity: 'quantity', Ancestor: 'ancestor', Random: 'random' };
 
 export const RelationshipLabel = {
@@ -38,5 +42,4 @@ export const CardLayout = {
 
 export const Zoom = { Min: 0.4, Max: 1.6, Step: 0.1, Default: 1 };
 
-/** Linked GUIDs share a pastel hue; consecutive links are spread around the colour wheel by the golden angle. */
 export const LinkHue = { Start: 210, Step: 137.5 };

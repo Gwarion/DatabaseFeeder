@@ -1,7 +1,11 @@
-import { RelationshipLabel } from '../constants.js';
+/**
+ * The panel for the open table: root row count, its relationships (coloured like their GUIDs on the graph),
+ * the selected relationship's editor, and a form to link a new foreign key.
+ */
+import { RelationshipLabel } from '../core/constants.js';
 import { element, field, option, integerInput, formatBounds } from './controls.js';
-import { guidProperties, quantityParent, rowBounds, findEntity, isActive, isWritableForeignKey, isGuid } from '../plan.js';
-import { linkHues, paintLink } from '../link-colors.js';
+import { guidProperties, quantityParent, rowBounds, findEntity, isActive, isWritableForeignKey, isGuid } from '../core/plan.js';
+import { linkHues, paintLink } from './link-colors.js';
 import { renderRelationshipEditor } from './relationship-editor.js';
 
 export function renderTableEditor(container, plan, active, edge, callbacks) {
@@ -49,7 +53,6 @@ function renderRowCount(container, plan, active, onChange) {
   container.append(field(parent ? 'Root rows (quantity controlled)' : 'Root rows', count), preview);
 }
 
-/** Each relationship carries the same pastel colour as its linked GUIDs on the graph. */
 function renderRelationshipList(plan, edges, selected, onEdge) {
   const hues = linkHues(plan);
   const list = element('div', undefined, 'relationship-list');

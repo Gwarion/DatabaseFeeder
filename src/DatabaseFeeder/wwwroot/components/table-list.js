@@ -1,3 +1,4 @@
+/** The searchable table list: a checkbox to select each table and a button to open it. */
 import { element } from './controls.js';
 
 export function renderTableList(container, plan, { active, query, selectedOnly, onSelect, onOpen }) {

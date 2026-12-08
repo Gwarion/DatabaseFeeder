@@ -1,3 +1,7 @@
+/**
+ * The plan being edited, with no DOM: selected tables and their row counts, card positions and relationships.
+ * Also computes each table's row bounds, picks a new link's default kind, and builds the run request.
+ */
 import { RelationshipKind, RunMode, CardLayout, DEFAULT_ROW_COUNT, GUID_TYPE } from './constants.js';
 
 export function createPlan(model) {
@@ -56,7 +60,6 @@ export function defaultKind(plan, entity, parentEntity) {
   return isQuantityAncestor(plan, entity, parentEntity) ? RelationshipKind.Ancestor : RelationshipKind.Random;
 }
 
-/** mode is RunMode.Generate (insert, after emptying when emptyTablesFirst) or RunMode.Empty (delete only). */
 export function buildRequest(plan, database, emptyTablesFirst = false, mode = RunMode.Generate) {
   const tables = selectedTables(plan).map(([entity, table]) => ({ entity, rowCount: table.rowCount }));
 

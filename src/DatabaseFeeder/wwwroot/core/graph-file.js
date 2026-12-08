@@ -1,7 +1,9 @@
+/**
+ * Converts a plan to and from its saved form, used by Save graph and by graph files.
+ * Restoring ignores tables and links whose entities no longer exist in the model.
+ */
 import { createPlan } from './plan.js';
-import { GRAPH_DOWNLOAD_NAME } from './constants.js';
 
-/** The saved form of a plan: what Save graph sends to the server and Export graph downloads. */
 export function toGraphFile(plan) {
   return {
     tables: [...plan.tables].map(([entity, table]) => ({ entity, ...table })),
@@ -9,7 +11,6 @@ export function toGraphFile(plan) {
   };
 }
 
-/** Restores a saved graph onto the current model. Tables that no longer exist in the model are ignored. */
 export function fromGraphFile(data, model) {
   const plan = createPlan(model);
   const exists = entity => plan.tables.has(entity);
@@ -20,16 +21,4 @@ export function fromGraphFile(data, model) {
 
   plan.relationships = data.relationships.filter(edge => exists(edge.entity) && exists(edge.parentEntity));
   return plan;
-}
-
-export function downloadGraph(plan) {
-  const json = JSON.stringify(toGraphFile(plan), null, 2);
-  const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
-
-  const anchor = document.createElement('a');
-  anchor.href = url;
-  anchor.download = GRAPH_DOWNLOAD_NAME;
-  anchor.click();
-
-  setTimeout(() => URL.revokeObjectURL(url));
 }

@@ -1,0 +1,151 @@
+/*
+ * The relationship graph: viewport, toolbar, zoom controls and the lines between cards.
+ * Lines stay neutral grey; the linked GUID rows carry the colour.
+ */
+
+.graph-panel {
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.graph-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 8px 12px;
+  font-size: 11px;
+  font-weight: 600;
+  border-bottom: 1px solid var(--border);
+}
+
+.graph-legend {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.graph-legend i {
+  width: 16px;
+  height: 0;
+  border-top: 2px solid var(--link-line-strong);
+}
+
+.graph-legend .reference-key {
+  border-top-style: dashed;
+  margin-left: 6px;
+}
+
+.reset-schema {
+  margin-left: auto;
+  min-height: 26px;
+  padding: 3px 10px;
+  font-size: 11px;
+}
+
+.reset-schema.armed {
+  color: white;
+  background: #b44040;
+  border-color: #b44040;
+}
+
+.graph-stage {
+  position: relative;
+}
+
+.graph-viewport {
+  height: 520px;
+  min-height: 320px;
+  overflow: auto;
+  position: relative;
+  background: radial-gradient(#d5dce7 1px, transparent 1px) 0 0 / 18px 18px #f8fafc;
+  touch-action: none;
+  scrollbar-width: thin;
+}
+
+.graph-viewport.panning { cursor: grabbing; }
+
+.graph-sizer {
+  position: relative;
+  min-width: 100%;
+  min-height: 100%;
+}
+
+.graph-canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+}
+
+.graph-lines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.zoom-controls {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  display: flex;
+  border-radius: 6px;
+  box-shadow: 0 2px 6px #26365026;
+}
+
+.zoom-controls button {
+  min-width: 30px;
+  min-height: 28px;
+  padding: 2px 8px;
+  border-radius: 0;
+  font-size: 14px;
+}
+
+.zoom-controls button + button { border-left: 0; }
+.zoom-controls button:first-child { border-radius: 6px 0 0 6px; }
+.zoom-controls button:last-child { border-radius: 0 6px 6px 0; }
+
+#zoom-level {
+  min-width: 52px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.graph-hint {
+  padding: 8px 12px;
+  font-size: 10px;
+  color: var(--muted);
+  border-top: 1px solid var(--border);
+}
+
+
+.connection {
+  fill: none;
+  stroke: var(--link-line);
+  stroke-width: 2;
+  cursor: pointer;
+  pointer-events: stroke;
+  opacity: .45;
+}
+
+.connection.enabled { opacity: 1; }
+.connection.reference { stroke-dasharray: 6 4; }
+
+.connection:hover,
+.connection.focused {
+  stroke: var(--link-line-strong);
+  stroke-width: 3;
+  opacity: 1;
+}
+
+.connection.draft {
+  stroke: var(--link-line-strong);
+  stroke-dasharray: 4;
+  pointer-events: none;
+  opacity: 1;
+}

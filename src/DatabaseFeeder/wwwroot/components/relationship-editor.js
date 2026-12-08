@@ -1,5 +1,6 @@
-import { RelationshipKind, RelationshipLabel } from '../constants.js';
-import { isActive } from '../plan.js';
+/** Edits the selected relationship: its kind, the children range of a quantity link, and removing it. */
+import { RelationshipKind, RelationshipLabel } from '../core/constants.js';
+import { isActive } from '../core/plan.js';
 import { element, field, option, integerInput } from './controls.js';
 
 const KindDescription = {

@@ -1,7 +1,10 @@
-import { LinkHue } from './constants.js';
-import { relationshipOf } from './plan.js';
+/**
+ * Colours linked GUIDs: each referenced parent key gets a pastel hue,
+ * shared by every GUID mapped to it and by its relationships in the table editor.
+ */
+import { LinkHue } from '../core/constants.js';
+import { relationshipOf } from '../core/plan.js';
 
-/** One hue per referenced parent key, shared by that key and every GUID mapped to it. */
 export function linkHues(plan) {
   const parents = [...new Set(plan.relationships.map(edge => edge.parentEntity))];
 
