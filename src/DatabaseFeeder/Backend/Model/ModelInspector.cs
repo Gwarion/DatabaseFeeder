@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore.Metadata;
 
 namespace DatabaseFeeder.Backend.Model;
 
+/// <summary>Reads the tables, columns and foreign keys the feeder needs from the EF model.</summary>
 internal static class ModelInspector
 {
     private const string DefaultSchema = "dbo";
@@ -21,7 +22,19 @@ internal static class ModelInspector
             .Select(property => DescribeProperty(entity, property, table))
             .ToArray();
 
-        return new(entity.Name, entity.HasSharedClrType ? entity.Name : entity.ClrType.Name, entity.GetSchema() ?? DefaultSchema, entity.GetTableName(), properties);
+        var foreignKeys = entity.GetForeignKeys().ToArray();
+        var parents = foreignKeys
+            .Where(foreignKey => foreignKey.PrincipalEntityType != entity)
+            .GroupBy(foreignKey => foreignKey.PrincipalEntityType.Name)
+            .Select(group => new ParentReference(group.Key, group.Any(foreignKey => foreignKey.IsRequired)))
+            .ToArray();
+
+        return new(entity.Name, entity.HasSharedClrType ? entity.Name : entity.ClrType.Name, entity.GetSchema() ?? DefaultSchema, entity.GetTableName(), properties)
+        {
+            ClrType = entity.HasSharedClrType ? null : entity.ClrType,
+            Parents = parents,
+            IsSelfReferencing = foreignKeys.Any(foreignKey => foreignKey.PrincipalEntityType == entity)
+        };
     }
 
     private static PropertyMetadata DescribeProperty(IEntityType entity, IProperty property, StoreObjectIdentifier table)

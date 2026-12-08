@@ -6,7 +6,10 @@ export const RelationshipLabel = {
   [RelationshipKind.Random]: 'Random generated parent'
 };
 
-export const FinishedRunStatuses = ['completed', 'cancelled', 'failed'];
+export const RunStatus = { Queued: 'queued', Running: 'running', Completed: 'completed', Cancelled: 'cancelled', Failed: 'failed' };
+export const FinishedRunStatuses = [RunStatus.Completed, RunStatus.Cancelled, RunStatus.Failed];
+export const RunMode = { Generate: 'generate', Empty: 'empty' };
+export const RunPhase = { Deleting: 'deleting', Inserting: 'inserting' };
 
 export const ApiPath = {
   Root: 'api',
@@ -22,8 +25,20 @@ export const GRAPH_DOWNLOAD_NAME = 'database-feeder.graph.json';
 export const DEFAULT_ROW_COUNT = 1000;
 export const DEFAULT_CHILDREN_PER_PARENT = 3;
 export const POLL_INTERVAL_MS = 1000;
+export const CONFIRM_MS = 3000;
 export const GUID_TYPE = 'Guid';
 
 export const CardLayout = {
-  Columns: 4, Margin: 40, ColumnWidth: 280, RowHeight: 300, CanvasPadding: 80, CardWidth: 300, MinimumCurveBend: 70
+  Columns: 4,
+  Margin: 40,
+  ColumnWidth: 280,
+  RowHeight: 300,
+  CanvasPadding: 80,
+  CardWidth: 300,
+  MinimumCurveBend: 50
 };
+
+export const Zoom = { Min: 0.4, Max: 1.6, Step: 0.1, Default: 1 };
+
+/** Linked GUIDs share a pastel hue; consecutive links are spread around the colour wheel by the golden angle. */
+export const LinkHue = { Start: 210, Step: 137.5 };

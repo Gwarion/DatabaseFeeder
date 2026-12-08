@@ -18,38 +18,56 @@ internal static class ColumnValueGenerator
     private static readonly TimeSpan DateRange = TimeSpan.FromDays(365);
     private static readonly TimeSpan TimeOfDayRange = TimeSpan.FromDays(1);
 
-    public static object Generate(PropertyMetadata property, PlannedTable table, int row)
+    /// <summary>
+    /// Decides once per column where its values come from: planned keys, a custom generator from the host app, or a built-in random value.
+    /// The returned function only looks up or produces the value for a row.
+    /// </summary>
+    public static Func<int, object> CreateColumn(PropertyMetadata property, PlannedTable table)
     {
         if (property.IsPrimaryKey)
-            return table.PrimaryKeys[row];
+        {
+            var keys = table.PrimaryKeys;
+            return row => keys[row];
+        }
 
+        // A foreign key linked in this run always points at the generated parent, even when it has a custom generator.
         if (table.ForeignKeys.SingleOrDefault(foreignKey => foreignKey.Property == property.Name) is { } foreignKey)
-            return foreignKey.ParentKeys[row];
+        {
+            var parentKeys = foreignKey.ParentKeys;
+            return row => parentKeys[row];
+        }
 
-        return RandomValue(property);
+        if (property.CustomGenerator is { } custom)
+        {
+            var rowCount = table.RowCount;
+            return row => custom(row, rowCount);
+        }
+
+        var random = RandomGenerator(property);
+        return _ => random();
     }
 
-    private static object RandomValue(PropertyMetadata property)
+    private static Func<object> RandomGenerator(PropertyMetadata property)
     {
         var type = property.ClrType;
 
         return type switch
         {
             { IsEnum: true } => RandomEnum(type),
-            _ when IsInteger() => Convert.ChangeType(Random.Shared.Next(IntegerUpperBound()), type),
-            _ when type == typeof(string) => Random.Shared.GetString(Alphabet, MaxLength(MaxStringLength)),
-            _ when type == typeof(byte[]) => RandomNumberGenerator.GetBytes(MaxLength(MaxBinaryLength)),
-            _ when type == typeof(Guid) => Guid.NewGuid(),
-            _ when type == typeof(bool) => Random.Shared.Next(2) == 1,
+            _ when IsInteger() => RandomInteger(IntegerUpperBound()),
+            _ when type == typeof(string) => RandomString(MaxLength(MaxStringLength)),
+            _ when type == typeof(byte[]) => RandomBytes(MaxLength(MaxBinaryLength)),
+            _ when type == typeof(Guid) => () => Guid.NewGuid(),
+            _ when type == typeof(bool) => () => Random.Shared.Next(2) == 1,
             _ when type == typeof(decimal) => RandomDecimal(property),
-            _ when type == typeof(double) => Random.Shared.NextDouble() * MaxFloatingPoint,
-            _ when type == typeof(float) => (float)(Random.Shared.NextDouble() * MaxFloatingPoint),
-            _ when type == typeof(DateTime) => RandomPastDate(),
-            _ when type == typeof(DateTimeOffset) => new DateTimeOffset(RandomPastDate()),
-            _ when type == typeof(DateOnly) => DateOnly.FromDateTime(RandomPastDate()),
-            _ when type == typeof(TimeOnly) => TimeOnly.FromTimeSpan(RandomSpan(TimeOfDayRange)),
-            _ when type == typeof(TimeSpan) => RandomSpan(TimeOfDayRange),
-            _ => throw new NotSupportedException($"Random generation does not support {property.Name} ({type.Name}).")
+            _ when type == typeof(double) => () => Random.Shared.NextDouble() * MaxFloatingPoint,
+            _ when type == typeof(float) => () => (float)(Random.Shared.NextDouble() * MaxFloatingPoint),
+            _ when type == typeof(DateTime) => () => RandomPastDate(),
+            _ when type == typeof(DateTimeOffset) => () => new DateTimeOffset(RandomPastDate()),
+            _ when type == typeof(DateOnly) => () => DateOnly.FromDateTime(RandomPastDate()),
+            _ when type == typeof(TimeOnly) => () => TimeOnly.FromTimeSpan(RandomSpan(TimeOfDayRange)),
+            _ when type == typeof(TimeSpan) => () => RandomSpan(TimeOfDayRange),
+            _ => throw new NotSupportedException($"Random generation does not support {property.Name} ({type.Name}). Configure a custom generator for it in AddDatabaseFeeder.")
         };
 
         bool IsInteger() => Type.GetTypeCode(type) is >= TypeCode.SByte and <= TypeCode.UInt64;
@@ -62,21 +80,27 @@ internal static class ColumnValueGenerator
         };
 
         int MaxLength(int cap) => Math.Min(property.EfProperty.GetMaxLength() ?? cap, cap);
+
+        Func<object> RandomInteger(int upperBound) => () => Convert.ChangeType(Random.Shared.Next(upperBound), type);
     }
 
-    private static object RandomEnum(Type type)
+    private static Func<object> RandomString(int length) => () => Random.Shared.GetString(Alphabet, length);
+
+    private static Func<object> RandomBytes(int length) => () => RandomNumberGenerator.GetBytes(length);
+
+    private static Func<object> RandomEnum(Type type)
     {
         var values = Enum.GetValues(type);
-        return values.GetValue(Random.Shared.Next(values.Length));
+        return () => values.GetValue(Random.Shared.Next(values.Length));
     }
 
-    private static decimal RandomDecimal(PropertyMetadata property)
+    private static Func<object> RandomDecimal(PropertyMetadata property)
     {
         var precision = property.EfProperty.GetPrecision() ?? DefaultDecimalPrecision;
         var scale = Math.Min(property.EfProperty.GetScale() ?? DefaultDecimalScale, MaxDecimalScale);
         var magnitude = (decimal)Math.Pow(10, Math.Clamp(precision - scale, 0, MaxDecimalIntegerDigits));
 
-        return decimal.Round((decimal)Random.Shared.NextDouble() * magnitude, scale, MidpointRounding.ToZero);
+        return () => decimal.Round((decimal)Random.Shared.NextDouble() * magnitude, scale, MidpointRounding.ToZero);
     }
 
     private static DateTime RandomPastDate() => DateTime.UtcNow - RandomSpan(DateRange);

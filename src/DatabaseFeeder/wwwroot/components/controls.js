@@ -1,4 +1,34 @@
+import { CONFIRM_MS } from '../constants.js';
+
 export const byId = id => document.getElementById(id);
+
+/** For destructive buttons: the first click arms the button, a second click within a few seconds runs onConfirm. */
+export function bindConfirmButton(button, armedLabel, onConfirm) {
+  const label = button.textContent;
+  let disarmTimer;
+
+  const disarm = () => {
+    clearTimeout(disarmTimer);
+    button.textContent = label;
+    button.classList.remove('armed');
+    delete button.dataset.armed;
+  };
+
+  button.addEventListener('click', () => {
+    if (button.dataset.armed) {
+      disarm();
+      onConfirm();
+      return;
+    }
+
+    button.dataset.armed = 'true';
+    button.classList.add('armed');
+    button.textContent = armedLabel;
+    disarmTimer = setTimeout(disarm, CONFIRM_MS);
+  });
+
+  return disarm;
+}
 export const formatNumber = value => new Intl.NumberFormat().format(value);
 export const formatBounds = ({ min, max }) => min === max ? formatNumber(min) : `${formatNumber(min)}–${formatNumber(max)}`;
 

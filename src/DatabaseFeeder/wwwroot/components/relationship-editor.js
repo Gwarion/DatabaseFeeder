@@ -14,6 +14,7 @@ const RangeFields = [
 
 export function renderRelationshipEditor(container, plan, edge, callbacks) {
   const editor = element('div', undefined, 'relationship-editor');
+
   const kind = element('select');
   kind.id = 'relationship-kind';
   kind.append(...Object.values(RelationshipKind).map(value => option(RelationshipLabel[value], value)));
@@ -32,15 +33,22 @@ export function renderRelationshipEditor(container, plan, edge, callbacks) {
   remove.type = 'button';
   remove.addEventListener('click', () => callbacks.onRemove(edge));
   editor.append(remove);
+
   container.append(editor);
 }
 
 function renderRange(edge, onChange) {
   const range = element('div', undefined, 'range-fields');
+
   for (const { key, caption, id } of RangeFields) {
     const input = integerInput(id, edge[key], 0);
-    input.addEventListener('input', () => { edge[key] = Number(input.value); onChange(); });
+    input.addEventListener('input', () => {
+      edge[key] = Number(input.value);
+      onChange();
+    });
+
     range.append(field(caption, input));
   }
+
   return range;
 }

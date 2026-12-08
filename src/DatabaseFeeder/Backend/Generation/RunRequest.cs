@@ -1,6 +1,18 @@
 namespace DatabaseFeeder.Backend.Generation;
 
-internal sealed record RunRequest(string Database, List<TableRequest> Tables, List<RelationshipRequest> Relationships, bool EmptyTablesFirst = false);
+/// <param name="Mode">Generate inserts rows (after emptying the tables when <paramref name="EmptyTablesFirst"/> is set). Empty only deletes.</param>
+internal sealed record RunRequest(
+    string Database,
+    List<TableRequest> Tables,
+    List<RelationshipRequest> Relationships,
+    bool EmptyTablesFirst = false,
+    RunMode Mode = RunMode.Generate);
+
+internal enum RunMode
+{
+    Generate,
+    Empty
+}
 
 internal sealed record TableRequest(string Entity, int RowCount);
 

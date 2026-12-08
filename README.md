@@ -28,13 +28,36 @@ if (app.Environment.IsDevelopment())
 
 Open `https://localhost:<port>/database-feeder`. The UI is served at that path and its API at `/database-feeder/api`. Pass another path to `MapDatabaseFeeder("/feeder")` to move both.
 
-- `AddDatabaseFeeder<TContext>()` reads the model and the connection string from your context. Pass a connection string, `AddDatabaseFeeder<YourContext>(connectionString)`, when the context is not configured with one.
+- `AddDatabaseFeeder<TContext>()` reads the model and the connection string from your context. Pass a connection string, `AddDatabaseFeeder<YourContext>(connectionString)` or `options => options.UseConnectionString(...)`, when the context is not configured with one.
+- The model is read once when the app starts, so a misconfigured generator fails at startup instead of on the first request.
 - `MapDatabaseFeeder()` returns the route group, so you can chain `.RequireAuthorization()` or other endpoint conventions.
 - The feeder registers only its own services. It uses its own JSON settings and returns its own errors as ProblemDetails, so your app's JSON options, exception handler and middleware are left untouched.
 
 The feeder opens separate SQL connections with the selected database as `Initial Catalog`; your context's connections are never changed. It only writes to existing schemas and tables.
 
 Relationships are not read from the `DbContext`. You draw them once in the UI and click **Save graph**: the graph is written to `database-feeder.graph.json` in your app's content root (override with the `DatabaseFeeder:GraphFile` setting) and loaded automatically on every start. Commit that file next to your API project.
+
+### Custom value generators
+
+Every column gets a random value by default. To choose the values of a property without adding attributes to your model, set a generator when you register the feeder:
+
+```csharp
+builder.Services.AddDatabaseFeeder<YourContext>(feeder => feeder
+    .Entity<User>(user => user
+        .Property(u => u.Email, value => $"user{value.Row}@test.local")         // value.Row is the row index in this run
+        .Property(u => u.FirstName, () => FirstNames[Random.Shared.Next(FirstNames.Length)]))
+    .Entity<EntityBase>(entity => entity
+        .Property(e => e.CreatedAt, value => DateTime.UtcNow.AddDays(-value.Random.Next(30)))) // applies to every derived entity
+    .Entity<Order>(order => order
+        .Property("TenantId", _ => KnownTenantId)));                           // shadow property, by name
+```
+
+- The selector must be a direct property (`u => u.Email`). The generator's return type is the property's type, so a mismatch does not compile.
+- `ValueContext` gives `Row`, `RowCount`, `Random` and `Services` (your app's `IServiceProvider`).
+- A generator set on a derived entity wins over one set on its base class.
+- Primary keys and database-generated columns (identity, computed, rowversion) cannot have a generator; the feeder fails at startup if one does.
+- On a foreign key, the generator is used only when the run does not link that foreign key to a parent table; a linked foreign key always points at a generated parent. The UI shows **Custom** instead of **Random GUID** on such a property.
+- Returning `null` for a non-nullable column fails the run with the property's name.
 
 ## Use
 
@@ -47,21 +70,24 @@ Relationships are not read from the `DbContext`. You draw them once in the UI an
    - **Random generated parent** (`random`): picks any row generated in the same run for an independent table (OrderLine.ProductId picks a Product).
 5. Set row counts on root tables.
 6. **Save graph** once; it reloads on every start. **Export graph** and **Import graph** move a graph between machines.
-7. Generate and monitor the run. Cancellation retains completed inserts.
+7. **Generate** and monitor the run. Cancellation retains completed inserts. Check **Empty tables first** to delete the selected tables' rows before inserting.
+8. **Empty tables** deletes every row of the selected tables without generating anything. It asks for a second click.
+
+While tables are emptied, the progress ring shows rows deleted out of the rows the tables held when the delete started (read from `sys.partitions`), then switches to rows inserted. Tables are emptied children first, following the EF foreign keys between the selected tables (a cycle is broken on its nullable side), in batches of 50,000 rows. A self-referencing table (`Users.ManagerId`) is emptied in one statement, so its progress moves in one step. A table referenced by an unselected table can only be emptied if no remaining row is referenced.
 
 Only relationships whose two tables are selected participate in a run. With its parent unselected, a selected table uses its own row count and receives random GUID references. Existing parent rows are never queried. Ranges are inclusive, can include zero, and apply independently per parent; the UI previews bounds and the backend computes the exact run total.
 
-All writable columns are randomized. GUID keys are generated client-side; identity/computed columns remain database-generated. EF column mappings, inherited columns, enum values, and provider conversions are respected.
+All writable columns are randomized unless a custom generator is configured. GUID keys are generated client-side; identity/computed columns remain database-generated. EF column mappings, inherited columns, enum values, and provider conversions are respected.
 
 Every key is generated with `Guid.NewGuid()` when a run starts, and every foreign key is picked from the parent's keys at the same time, so foreign keys always match generated parents without reading anything back. Everything stays in memory for the run: about 16 bytes per row and per foreign key column.
 
 ## Design
 
-`src/DatabaseFeeder` is a class library. `DatabaseFeederExtensions` is its only public class. Namespaces follow folders: `Backend/Model` reads tables and columns from the `DbContext`, `Backend/Generation` plans row counts and computes values, `Backend/Execution` bulk-inserts and tracks runs, `Backend/Graph` stores the saved graph. `Endpoints/` maps the API and serves the UI; `wwwroot/` holds the UI as small native ES modules, embedded in the assembly. No frontend framework or build pipeline is required.
+`src/DatabaseFeeder` is a class library. Its public API is `DatabaseFeederExtensions` and the generator configuration in `Configuration/`. Namespaces follow folders: `Backend/Model` reads tables and columns from the `DbContext`, `Backend/Generation` plans row counts and computes values, `Backend/Execution` bulk-inserts and tracks runs, `Backend/Graph` stores the saved graph. `Endpoints/` maps the API and serves the UI; `wwwroot/` holds the UI as small native ES modules, embedded in the assembly. No frontend framework or build pipeline is required.
 
 Bulk writes use table locks and 5,000-row batches without EF tracking. The feeder trusts the drawn graph and the database schema; a mismatch surfaces as the SQL Server or planning error in the run status. There is no retry or overall transaction: completed batches remain, and a failed/cancelled active batch may be partially written. Run history is in memory and is lost on restart.
 
-Supported scope: one GUID primary key and one physical table per entity, acyclic relationships, one quantity-controlling parent per child, ancestor references along that quantity chain, and random references to independent generated tables. Mapped inheritance, owned graphs, table splitting, and custom CLR generators are outside this scope.
+Supported scope: one GUID primary key and one physical table per entity, acyclic relationships, one quantity-controlling parent per child, ancestor references along that quantity chain, and random references to independent generated tables. Mapped inheritance, owned graphs and table splitting are outside this scope.
 
 ## Verify
 

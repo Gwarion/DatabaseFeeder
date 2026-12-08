@@ -10,44 +10,98 @@
 <body>
   <main>
     <header class="page-heading">
-      <h1>Database Feeder</h1><span id="model-status" class="badge">Loading model</span>
-      <div class="file-actions"><button id="save" type="button" class="secondary" disabled title="Saves the graph next to the app; it loads automatically on start">Save graph</button><button id="import" type="button" class="secondary" disabled>Import graph</button><button id="export" type="button" class="secondary" disabled>Export graph</button></div>
+      <h1>Database Feeder</h1>
+      <span id="model-status" class="badge">Loading model</span>
+
+      <div class="file-actions">
+        <button id="save" type="button" class="secondary" disabled title="Saves the graph next to the app; it loads automatically on start">Save graph</button>
+        <button id="import" type="button" class="secondary" disabled>Import graph</button>
+        <button id="export" type="button" class="secondary" disabled>Export graph</button>
+      </div>
+
       <input id="graph-file" type="file" accept=".json,application/json" hidden>
     </header>
+
     <div id="error" class="notice" role="alert" hidden></div>
+
     <section class="database-panel panel" aria-label="Target database">
       <label for="database">Database</label>
-      <select id="database" disabled><option value="">Loading databases…</option></select>
+      <select id="database" disabled>
+        <option value="">Loading databases…</option>
+      </select>
       <button id="refresh" class="secondary" type="button" disabled>Refresh</button>
     </section>
+
     <div class="workspace">
-      <aside class="panel tables-panel" aria-labelledby="tables-heading">
-        <div class="panel-heading"><h2 id="tables-heading">Tables</h2><span id="selected-count" class="muted" aria-label="Selected tables">0 / 0</span></div>
+      <aside class="panel" aria-labelledby="tables-heading">
+        <div class="panel-heading">
+          <h2 id="tables-heading">Tables</h2>
+          <span id="selected-count" class="muted" title="Selected tables">0 / 0</span>
+        </div>
+
         <div class="table-filters">
           <label class="sr-only" for="table-search">Search tables</label>
           <input id="table-search" type="search" placeholder="Search tables" autocomplete="off">
           <label class="filter-toggle"><input id="selected-only" type="checkbox"> Selected only</label>
         </div>
+
         <nav id="tables" class="table-list" aria-label="Table navigation"></nav>
       </aside>
+
       <section class="panel graph-panel" aria-label="Relationship graph">
-        <div class="graph-toolbar"><span>GUID relationships</span><span class="graph-legend"><i class="quantity-key"></i> Quantity <i class="reference-key"></i> Reference</span></div>
-        <div id="graph" class="graph-viewport" tabindex="0" aria-label="Drag cards to arrange; drag GUID ports to connect. Scroll or drag the background to pan."></div>
-        <div class="graph-hint">Drag GUID ports to connect · Drag background to pan · Check tables to generate</div>
+        <div class="graph-toolbar">
+          <span>GUID relationships</span>
+          <span class="graph-legend"><i></i> Quantity <i class="reference-key"></i> Reference</span>
+          <button id="reset" type="button" class="secondary reset-schema" disabled title="Unselects every table, removes every link and restores the default layout">Reset schema</button>
+        </div>
+
+        <div class="graph-stage">
+          <div id="graph" class="graph-viewport" tabindex="0" aria-label="Drag cards to arrange; drag a GUID onto another to link them. Scroll or drag the background to pan."></div>
+
+          <div class="zoom-controls" role="group" aria-label="Zoom">
+            <button id="zoom-out" type="button" class="secondary" aria-label="Zoom out">−</button>
+            <button id="zoom-level" type="button" class="secondary" title="Reset zoom and position">100%</button>
+            <button id="zoom-in" type="button" class="secondary" aria-label="Zoom in">+</button>
+          </div>
+        </div>
+
+        <div class="graph-hint">Drag a GUID onto another to link them, from either side · Drag background to pan · Check tables to generate</div>
       </section>
+
       <aside id="configuration" class="panel editor" aria-label="Table configuration"></aside>
     </div>
+
     <section class="panel run-panel" aria-label="Execution">
-      <div class="run-heading">
-        <p id="run-summary" class="run-summary">No tables selected</p>
-        <div class="actions"><label class="empty-first" title="Deletes every row of the selected tables before inserting"><input id="empty-first" type="checkbox"> Empty selected tables first</label><button id="cancel" class="secondary" type="button" hidden>Cancel</button><button id="start" type="button" aria-describedby="start-reason" disabled>Generate</button></div>
+      <div class="run-action">
+        <button id="empty" class="empty-tables" type="button" disabled>Empty tables</button>
+        <p class="run-hint muted">Deletes every row of the selected tables</p>
       </div>
-      <p id="start-reason" class="start-reason muted" role="status">Select tables to generate.</p>
-      <div id="progress-area" hidden>
-        <div class="progress-meta"><span id="run-status" class="badge" role="status">Queued</span><span id="progress-label"></span></div>
-        <progress id="progress" max="100" value="0" aria-label="Rows inserted"></progress>
-        <p id="run-error" class="error-text" role="alert" hidden></p>
+
+      <div class="run-divider" aria-hidden="true"></div>
+
+      <div class="run-action">
+        <button id="start" class="generate" type="button" disabled>Generate</button>
+
+        <label class="empty-first" title="Generate first deletes every row of the selected tables, then inserts">
+          <input id="empty-first" type="checkbox"> Empty tables first
+        </label>
+
+        <p id="run-summary" class="run-summary">0 rows · 0 tables</p>
       </div>
+
+      <div id="progress-area" class="run-progress" hidden>
+        <div id="progress" class="progress-ring" role="progressbar" aria-label="Run progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <span id="progress-percent">0%</span>
+        </div>
+
+        <div class="progress-text">
+          <span id="run-status" class="run-status" role="status">Queued</span>
+          <span id="progress-label" class="muted"></span>
+          <button id="cancel" class="secondary cancel-run" type="button" hidden>Cancel</button>
+        </div>
+      </div>
+
+      <p id="run-error" class="error-text" role="alert" hidden></p>
     </section>
   </main>
 </body>

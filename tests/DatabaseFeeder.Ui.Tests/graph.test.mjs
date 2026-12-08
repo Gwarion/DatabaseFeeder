@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createPlan, rowBounds, buildRequest, defaultKind } from '../../src/DatabaseFeeder/wwwroot/plan.js';
 import { toGraphFile, fromGraphFile } from '../../src/DatabaseFeeder/wwwroot/graph-file.js';
-import { RelationshipKind } from '../../src/DatabaseFeeder/wwwroot/constants.js';
+import { RelationshipKind, RunMode } from '../../src/DatabaseFeeder/wwwroot/constants.js';
 
 const property = (name, primaryKey = false) => ({ name, type: 'Guid', primaryKey, generated: false });
 const model = { entities: [
@@ -40,6 +40,8 @@ test('child-only runs keep mappings but use the explicit row count', () => {
   const request = buildRequest(plan, 'target');
   assert.deepEqual(request.tables, [{ entity: 'Computer', rowCount: 17 }]);
   assert.equal(request.relationships.length, 3);
+  assert.equal(request.mode, RunMode.Generate);
+  assert.equal(buildRequest(plan, 'target', false, RunMode.Empty).mode, RunMode.Empty);
 });
 
 test('save then load preserves selections, ranges, positions and relationships', () => {

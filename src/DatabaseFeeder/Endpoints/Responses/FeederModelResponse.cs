@@ -13,8 +13,9 @@ internal sealed record EntityResponse(string Id, string Name, string Schema, str
         new(entity.Id, entity.Name, entity.Schema, entity.Table, entity.Properties.Select(PropertyResponse.From).ToArray());
 }
 
-internal sealed record PropertyResponse(string Name, string Column, string Type, bool Nullable, bool Generated, bool PrimaryKey, string[] EnumValues)
+/// <param name="CustomGenerator">True when the host app configured a generator for this property in AddDatabaseFeeder.</param>
+internal sealed record PropertyResponse(string Name, string Column, string Type, bool Nullable, bool Generated, bool PrimaryKey, string[] EnumValues, bool CustomGenerator)
 {
     public static PropertyResponse From(PropertyMetadata property) =>
-        new(property.Name, property.Column, property.ClrType.Name, property.IsNullable, property.IsGenerated, property.IsPrimaryKey, property.EnumValues);
+        new(property.Name, property.Column, property.ClrType.Name, property.IsNullable, property.IsGenerated, property.IsPrimaryKey, property.EnumValues, property.CustomGenerator is not null);
 }

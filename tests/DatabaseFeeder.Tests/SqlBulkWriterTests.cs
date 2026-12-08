@@ -42,6 +42,55 @@ public sealed class SqlBulkWriterTests
     }
 
     [SqlServerFact]
+    public async Task CustomGeneratorsAreWrittenThroughValueConvertersAndOtherColumnsStayRandom()
+    {
+        await using var database = new SqlTestDatabase();
+        await database.InitializeAsync();
+        var context = database.Context;
+        var model = TestModel.Create(feeder => feeder.Entity<Order>(order => order
+            .Property(o => o.Status, value => value.Row % 2 == 0 ? OrderStatus.Complete : OrderStatus.Pending)
+            .Property(o => o.Total, () => 12.34m)));
+        var order = model.Named("Order");
+        var plan = GenerationPlanner.CreatePlan(model, new(database.Name, [new(order.Id, 10)], []));
+
+        await SqlBulkWriter.WriteAsync(database.ConnectionString, plan, _ => { }, CancellationToken.None);
+
+        Assert.Equal(5, await context.Orders.CountAsync(o => o.Status == OrderStatus.Complete));
+        Assert.Equal(5, await context.Orders.CountAsync(o => o.Status == OrderStatus.Pending));
+        Assert.Equal(10, await context.Orders.CountAsync(o => o.Total == 12.34m));
+        Assert.Equal(10, await context.Orders.Select(o => o.CreatedAt).Distinct().CountAsync());
+    }
+
+    [SqlServerFact]
+    public async Task EmptyRunDeletesOnlyAndReportsDeletedRows()
+    {
+        await using var database = new SqlTestDatabase();
+        await database.InitializeAsync();
+        var context = database.Context;
+        var model = ModelInspector.Inspect(context.Model) with { ConnectionString = database.ConnectionString };
+        var customer = model.Named("Customer");
+        var order = model.Named("Order");
+        var relationships = new List<RelationshipRequest> { new(order.Id, "CustomerId", customer.Id, RelationshipKind.Quantity) };
+        await SqlBulkWriter.WriteAsync(database.ConnectionString,
+            GenerationPlanner.CreatePlan(model, new(database.Name, [new(customer.Id, 20), new(order.Id, 1)], relationships)), _ => { }, CancellationToken.None);
+
+        var runs = new RunCoordinator(model);
+        var run = runs.Start(new(database.Name, [new(order.Id, 999), new(customer.Id, 999)], [], Mode: RunMode.Empty))!;
+        while (runs.Find(run.Id)!.FinishedAt is null)
+            await Task.Delay(50);
+
+        var finished = runs.Find(run.Id)!;
+        Assert.Equal(RunStatus.Completed, finished.Status);
+        Assert.Equal(RunPhase.Deleting, finished.Phase);
+        Assert.Equal(80, finished.RowsDeleted);
+        Assert.Equal(80, finished.RowsToDelete);
+        Assert.Equal(0, finished.RowsInserted);
+        Assert.Equal(0, finished.TotalRows);
+        Assert.Equal(0, await context.Orders.CountAsync());
+        Assert.Equal(0, await context.Customers.CountAsync());
+    }
+
+    [SqlServerFact]
     public async Task DeleteAllRowsEmptiesChildrenBeforeTheirEnforcedParents()
     {
         await using var database = new SqlTestDatabase();
@@ -54,9 +103,13 @@ public sealed class SqlBulkWriterTests
             [new(order.Id, "CustomerId", customer.Id, RelationshipKind.Quantity)]));
         await SqlBulkWriter.WriteAsync(database.ConnectionString, plan, _ => { }, CancellationToken.None);
 
-        await SqlBulkWriter.DeleteAllRowsAsync(database.ConnectionString, plan, CancellationToken.None);
+        var progress = new List<DeleteProgress>();
+        await SqlTableCleaner.DeleteAllRowsAsync(database.ConnectionString, [customer, order], progress.Add, CancellationToken.None);
 
         Assert.Equal(0, await context.Customers.CountAsync());
         Assert.Equal(0, await context.Orders.CountAsync());
+        Assert.Equal(["Orders", "Orders", "Customers", "Customers"], progress.Select(step => step.Table));
+        Assert.Equal(40, progress[^1].RowsDeleted);
+        Assert.All(progress, step => Assert.Equal(40, step.RowsToDelete));
     }
 }

@@ -1,6 +1,7 @@
 using DatabaseFeeder.Tests.Mock;
 using DatabaseFeeder.Backend.Generation;
 using DatabaseFeeder.Backend.Model;
+using DatabaseFeeder.Configuration;
 using Microsoft.EntityFrameworkCore;
 
 namespace DatabaseFeeder.Tests.Fixtures;
@@ -9,10 +10,13 @@ internal static class TestModel
 {
     public const string MetadataOnlyConnection = "Server=localhost;Database=metadata_only;Integrated Security=true";
 
-    public static FeederModel Create()
+    public static FeederModel Create(Action<DatabaseFeederOptions<MockDbContext>>? configure = null)
     {
+        var options = new DatabaseFeederOptions<MockDbContext>();
+        configure?.Invoke(options);
+
         using var context = new MockDbContext(new DbContextOptionsBuilder<MockDbContext>().UseSqlServer(MetadataOnlyConnection).Options);
-        return ModelInspector.Inspect(context.Model);
+        return ValueGeneratorBinder.Bind(ModelInspector.Inspect(context.Model), options.Generators);
     }
 
     public static EntityMetadata Named(this FeederModel model, string name) => model.Entities.Single(entity => entity.Name == name);
@@ -25,7 +29,7 @@ internal static class TestModel
     ];
 
     public static object GenerateValue(PlannedTable table, string property, int row) =>
-        ColumnValueGenerator.Generate(table.Entity.Properties.Single(item => item.Name == property), table, row);
+        ColumnValueGenerator.CreateColumn(table.Entity.Properties.Single(item => item.Name == property), table)(row);
 
     public static Guid[] GenerateGuidColumn(PlannedTable table, string property) =>
         [.. Enumerable.Range(0, table.RowCount).Select(row => Assert.IsType<Guid>(GenerateValue(table, property, row)))];
