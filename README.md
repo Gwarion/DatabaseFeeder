@@ -85,7 +85,7 @@ Every key is generated with `Guid.NewGuid()` when a run starts, and every foreig
 
 `src/DatabaseFeeder` is a class library. Its public API is `DatabaseFeederExtensions` and the generator configuration in `Configuration/`. Namespaces follow folders: `Backend/Model` reads tables and columns from the `DbContext`, `Backend/Generation` plans row counts and computes values, `Backend/Execution` bulk-inserts and tracks runs, `Backend/Graph` stores the saved graph. `Endpoints/` maps the API and serves the UI; `wwwroot/` holds the UI as small native ES modules, embedded in the assembly. No frontend framework or build pipeline is required.
 
-Bulk writes use table locks and 5,000-row batches without EF tracking. The feeder trusts the drawn graph and the database schema; a mismatch surfaces as the SQL Server or planning error in the run status. There is no retry or overall transaction: completed batches remain, and a failed/cancelled active batch may be partially written. Run history is in memory and is lost on restart.
+Bulk writes use table locks and 5,000-row batches without EF tracking. The feeder trusts the drawn graph and the database schema; a mismatch surfaces as the SQL Server or planning error in the run status. There is no retry or overall transaction: completed batches remain, and a failed/cancelled active batch may be partially written. Only the latest run is kept, in memory, for the UI to poll; one run at a time.
 
 Supported scope: one GUID primary key and one physical table per entity, acyclic relationships, one quantity-controlling parent per child, ancestor references along that quantity chain, and random references to independent generated tables. Mapped inheritance, owned graphs and table splitting are outside this scope.
 

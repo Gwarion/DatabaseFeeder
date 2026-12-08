@@ -74,12 +74,12 @@ public sealed class SqlBulkWriterTests
         await SqlBulkWriter.WriteAsync(database.ConnectionString,
             GenerationPlanner.CreatePlan(model, new(database.Name, [new(customer.Id, 20), new(order.Id, 1)], relationships)), _ => { }, CancellationToken.None);
 
-        var runs = new RunCoordinator(model);
-        var run = runs.Start(new(database.Name, [new(order.Id, 999), new(customer.Id, 999)], [], Mode: RunMode.Empty))!;
-        while (runs.Find(run.Id)!.FinishedAt is null)
+        var coordinator = new RunCoordinator(model);
+        Assert.NotNull(coordinator.Start(new(database.Name, [new(order.Id, 999), new(customer.Id, 999)], [], Mode: RunMode.Empty)));
+        while (!coordinator.Current!.IsFinished)
             await Task.Delay(50);
 
-        var finished = runs.Find(run.Id)!;
+        var finished = coordinator.Current;
         Assert.Equal(RunStatus.Completed, finished.Status);
         Assert.Equal(RunPhase.Deleting, finished.Phase);
         Assert.Equal(80, finished.RowsDeleted);

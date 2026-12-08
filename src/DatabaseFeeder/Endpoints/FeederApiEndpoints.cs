@@ -44,17 +44,19 @@ internal static class FeederApiEndpoints
             return Results.NoContent();
         });
 
-        api.MapPost("/runs", async (HttpRequest request, RunCoordinator runs) =>
-            runs.Start(await request.ReadFromJsonAsync<RunRequest>(Json)) is { } run
+        api.MapPost("/run", async (HttpRequest request, RunCoordinator coordinator) =>
+            coordinator.Start(await request.ReadFromJsonAsync<RunRequest>(Json)) is { } run
                 ? Results.Json(run, Json, statusCode: StatusCodes.Status202Accepted)
                 : Results.Problem(RunAlreadyActive, statusCode: StatusCodes.Status409Conflict));
 
-        api.MapGet("/runs/{id:guid}", (Guid id, RunCoordinator runs) => runs.Find(id) is { } run
+        api.MapGet("/run", (RunCoordinator coordinator) => coordinator.Current is { } run
             ? Results.Json(run, Json)
-            : Results.NotFound());
+            : Results.NoContent());
 
-        api.MapPost("/runs/{id:guid}/cancel", (Guid id, RunCoordinator runs) => runs.Cancel(id)
-            ? Results.Ok()
-            : Results.NotFound());
+        api.MapPost("/run/cancel", (RunCoordinator coordinator) =>
+        {
+            coordinator.Cancel();
+            return Results.Ok();
+        });
     }
 }

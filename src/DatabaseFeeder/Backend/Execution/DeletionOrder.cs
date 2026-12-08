@@ -2,8 +2,10 @@ using DatabaseFeeder.Backend.Model;
 
 namespace DatabaseFeeder.Backend.Execution;
 
+/// <param name="QualifiedName">[schema].[table], ready for SQL.</param>
+/// <param name="Name">The table name shown in progress.</param>
 /// <param name="IsSelfReferencing">True when a foreign key of the table points back at the same table.</param>
-internal sealed record TableToEmpty(SqlTable Table, bool IsSelfReferencing);
+internal sealed record TableToEmpty(string QualifiedName, string Name, bool IsSelfReferencing);
 
 internal static class DeletionOrder
 {
@@ -14,7 +16,7 @@ internal static class DeletionOrder
     /// </summary>
     public static IReadOnlyList<TableToEmpty> For(IReadOnlyList<EntityMetadata> entities)
     {
-        var tableOf = entities.ToDictionary(entity => entity.Id, entity => new SqlTable(entity.Schema, entity.Table));
+        var tableOf = entities.ToDictionary(entity => entity.Id, entity => (entity.Schema, entity.Table).ToQualifiedName());
         var entitiesByTable = entities.GroupBy(entity => tableOf[entity.Id]).ToDictionary(group => group.Key, group => group.ToArray());
 
         var parents = ParentTables(requiredOnly: false);
@@ -28,16 +30,17 @@ internal static class DeletionOrder
                 ?? pending.FirstOrDefault(table => !IsReferenced(table, requiredParents))
                 ?? pending[0];
 
-            order.Add(new(next, entitiesByTable[next].Any(entity => entity.IsSelfReferencing)));
+            var tableEntities = entitiesByTable[next];
+            order.Add(new(next, tableEntities[0].Table, tableEntities.Any(entity => entity.IsSelfReferencing)));
             pending.Remove(next);
         }
 
         return order;
 
-        bool IsReferenced(SqlTable table, Dictionary<SqlTable, HashSet<SqlTable>> references) =>
+        bool IsReferenced(string table, Dictionary<string, HashSet<string>> references) =>
             pending.Any(other => other != table && references[other].Contains(table));
 
-        Dictionary<SqlTable, HashSet<SqlTable>> ParentTables(bool requiredOnly) => entitiesByTable.ToDictionary(
+        Dictionary<string, HashSet<string>> ParentTables(bool requiredOnly) => entitiesByTable.ToDictionary(
             pair => pair.Key,
             pair => pair.Value
                 .SelectMany(entity => entity.Parents)

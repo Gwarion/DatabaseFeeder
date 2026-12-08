@@ -102,7 +102,7 @@ public sealed class CustomValueGeneratorTests
     {
         var model = TestModel.Create();
         var order = DeletionOrder.For([model.Named("Customer"), model.Named("Product"), model.Named("Order")])
-            .Select(step => step.Table.Name)
+            .Select(step => step.Name)
             .ToList();
 
         Assert.Equal(3, order.Count);
@@ -117,7 +117,7 @@ public sealed class CustomValueGeneratorTests
 
         var order = DeletionOrder.For([departments, users]);
 
-        Assert.Equal(["Users", "Departments"], order.Select(step => step.Table.Name));
+        Assert.Equal(["Users", "Departments"], order.Select(step => step.Name));
         Assert.True(order[0].IsSelfReferencing);
     }
 }

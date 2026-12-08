@@ -26,7 +26,7 @@ internal static class SqlBulkWriter
 
         using var bulk = new SqlBulkCopy(connection, CopyOptions, null)
         {
-            DestinationTableName = QualifiedName(table),
+            DestinationTableName = (table.Entity.Schema, table.Entity.Table).ToQualifiedName(),
             BatchSize = BatchSize,
             BulkCopyTimeout = NoTimeout
         };
@@ -77,6 +77,4 @@ internal static class SqlBulkWriter
             };
         };
     }
-
-    private static string QualifiedName(PlannedTable table) => new SqlTable(table.Entity.Schema, table.Entity.Table).QualifiedName;
 }

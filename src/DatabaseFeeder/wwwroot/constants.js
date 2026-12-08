@@ -7,7 +7,6 @@ export const RelationshipLabel = {
 };
 
 export const RunStatus = { Queued: 'queued', Running: 'running', Completed: 'completed', Cancelled: 'cancelled', Failed: 'failed' };
-export const FinishedRunStatuses = [RunStatus.Completed, RunStatus.Cancelled, RunStatus.Failed];
 export const RunMode = { Generate: 'generate', Empty: 'empty' };
 export const RunPhase = { Deleting: 'deleting', Inserting: 'inserting' };
 
@@ -16,9 +15,8 @@ export const ApiPath = {
   Model: 'model',
   Databases: 'databases',
   Graph: 'graph',
-  Runs: 'runs',
-  run: id => `runs/${id}`,
-  cancelRun: id => `runs/${id}/cancel`
+  Run: 'run',
+  CancelRun: 'run/cancel'
 };
 
 export const GRAPH_DOWNLOAD_NAME = 'database-feeder.graph.json';

@@ -1,4 +1,4 @@
-import { FinishedRunStatuses, RunMode, RunPhase, RunStatus } from '../constants.js';
+import { RunMode, RunPhase, RunStatus } from '../constants.js';
 import { byId, formatNumber } from './controls.js';
 
 const PERCENT = 100;
@@ -9,7 +9,7 @@ const capitalize = text => text[0].toUpperCase() + text.slice(1);
  * The ring follows the current phase: rows deleted while emptying, then rows inserted while generating.
  */
 export function renderRunProgress(run) {
-  const finished = FinishedRunStatuses.includes(run.status);
+  const finished = run.isFinished;
   const deleting = run.phase === RunPhase.Deleting;
   const done = deleting ? run.rowsDeleted : run.rowsInserted;
   const total = deleting ? run.rowsToDelete : run.totalRows;

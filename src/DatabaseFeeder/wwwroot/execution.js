@@ -5,15 +5,12 @@ import { renderRunProgress } from './components/run-progress.js';
 
 /** getRequest(mode) builds the run request; Generate and Empty share the same progress ring and Cancel button. */
 export function bindExecution(getRequest, setRunning, showError) {
-  let runId = null;
-
   async function pollRun() {
     try {
-      const run = await get(ApiPath.run(runId));
+      const run = await get(ApiPath.Run);
       showError();
 
       if (renderRunProgress(run)) {
-        runId = null;
         setRunning(false);
         return;
       }
@@ -30,10 +27,7 @@ export function bindExecution(getRequest, setRunning, showError) {
     try {
       setRunning(true);
 
-      const run = await post(ApiPath.Runs, getRequest(mode));
-      runId = run.id;
-
-      renderRunProgress(run);
+      renderRunProgress(await post(ApiPath.Run, getRequest(mode)));
       pollRun();
     } catch (error) {
       showError(error.message);
@@ -49,7 +43,7 @@ export function bindExecution(getRequest, setRunning, showError) {
     byId('cancel').disabled = true;
 
     try {
-      await post(ApiPath.cancelRun(runId));
+      await post(ApiPath.CancelRun);
     } catch (error) {
       showError(error.message);
       byId('cancel').disabled = false;

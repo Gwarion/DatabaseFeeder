@@ -30,23 +30,23 @@ internal static class SqlTableCleaner
         await connection.OpenAsync(cancellationToken);
 
         long rowsToDelete = 0;
-        foreach (var (table, _) in tables)
-            rowsToDelete += await CountRowsAsync(connection, table, cancellationToken);
+        foreach (var table in tables)
+            rowsToDelete += await CountRowsAsync(connection, table.QualifiedName, cancellationToken);
 
         long rowsDeleted = 0;
 
-        foreach (var (table, isSelfReferencing) in tables)
+        foreach (var table in tables)
         {
             onProgress(new(table.Name, rowsDeleted, rowsToDelete));
 
             // A self-referencing table is emptied in one statement: a batch could remove a row that rows of a later batch still reference.
-            int? batchSize = isSelfReferencing ? null : BatchSize;
+            int? batchSize = table.IsSelfReferencing ? null : BatchSize;
             int deleted;
             do
             {
                 cancellationToken.ThrowIfCancellationRequested();
 
-                deleted = await DeleteAsync(connection, table, batchSize, cancellationToken);
+                deleted = await DeleteAsync(connection, table.QualifiedName, batchSize, cancellationToken);
                 rowsDeleted += deleted;
                 rowsToDelete = Math.Max(rowsToDelete, rowsDeleted);
 
@@ -56,21 +56,21 @@ internal static class SqlTableCleaner
         }
     }
 
-    private static async Task<long> CountRowsAsync(SqlConnection connection, SqlTable table, CancellationToken cancellationToken)
+    private static async Task<long> CountRowsAsync(SqlConnection connection, string qualifiedName, CancellationToken cancellationToken)
     {
         await using var command = new SqlCommand(RowCountQuery, connection);
-        command.Parameters.AddWithValue("@table", table.QualifiedName);
+        command.Parameters.AddWithValue("@table", qualifiedName);
 
         return Convert.ToInt64(await command.ExecuteScalarAsync(cancellationToken));
     }
 
     /// <summary>Deletes up to <paramref name="batchSize"/> rows, or every row when it is null, and returns how many were deleted.</summary>
-    private static async Task<int> DeleteAsync(SqlConnection connection, SqlTable table, int? batchSize, CancellationToken cancellationToken)
+    private static async Task<int> DeleteAsync(SqlConnection connection, string qualifiedName, int? batchSize, CancellationToken cancellationToken)
     {
         var top = batchSize is { } size ? $"TOP ({size}) " : "";
 
         // @@ROWCOUNT counts only this DELETE, not rows touched by triggers or cascades.
-        await using var command = new SqlCommand($"SET NOCOUNT ON; DELETE {top}FROM {table.QualifiedName}; SELECT @@ROWCOUNT;", connection)
+        await using var command = new SqlCommand($"SET NOCOUNT ON; DELETE {top}FROM {qualifiedName}; SELECT @@ROWCOUNT;", connection)
         {
             CommandTimeout = NoTimeout
         };
