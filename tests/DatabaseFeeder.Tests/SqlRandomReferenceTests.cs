@@ -1,7 +1,8 @@
-using DatabaseFeeder.Tests.Fixtures;
+using DatabaseFeeder.Backend.Enums;
 using DatabaseFeeder.Backend.Execution;
 using DatabaseFeeder.Backend.Generation;
 using DatabaseFeeder.Backend.Model;
+using DatabaseFeeder.Tests.Fixtures;
 using Microsoft.EntityFrameworkCore;
 
 namespace DatabaseFeeder.Tests;
@@ -14,7 +15,7 @@ public sealed class SqlRandomReferenceTests
         await using var database = new SqlTestDatabase();
         await database.InitializeAsync();
         var context = database.Context;
-        var model = ModelInspector.Inspect(context.Model);
+        var model = FeederModel.FromContext(context);
         var customer = model.Named("Customer").Id;
         var order = model.Named("Order").Id;
         var product = model.Named("Product").Id;
@@ -23,7 +24,7 @@ public sealed class SqlRandomReferenceTests
             [new(line, 1), new(order, 1), new(product, 17), new(customer, 1000)],
             [new(order, "CustomerId", customer, RelationshipKind.Quantity, 2, 2), new(line, "OrderId", order, RelationshipKind.Quantity, 3, 3),
              new(line, "ProductId", product, RelationshipKind.Random)]));
-        await SqlBulkWriter.WriteAsync(database.ConnectionString, plan, _ => { }, CancellationToken.None);
+        await SqlTableWriter.WriteAsync(database.ConnectionString, plan, _ => { }, CancellationToken.None);
 
         Assert.Equal(6000, await context.OrderLines.CountAsync());
         Assert.Equal(6000, await context.OrderLines.Join(context.Orders,

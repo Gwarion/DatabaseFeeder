@@ -1,8 +1,9 @@
-namespace DatabaseFeeder.Backend.Generation;
+namespace DatabaseFeeder.Backend.Enums;
 
+/// <summary>How a child's foreign key gets its parent value.</summary>
 internal enum RelationshipKind
 {
-    /// <summary>Child rows are generated per parent row; drives the child's row count.</summary>
+    /// <summary>Each parent row gets between MinChildren and MaxChildren child rows; this decides the child's row count (Customer → Order).</summary>
     Quantity,
 
     /// <summary>Points to the same ancestor as the child's quantity chain (Computer.UserId follows Account.UserId).</summary>

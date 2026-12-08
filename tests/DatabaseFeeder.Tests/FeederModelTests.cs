@@ -1,9 +1,9 @@
-using DatabaseFeeder.Tests.Mock;
 using DatabaseFeeder.Tests.Fixtures;
+using DatabaseFeeder.Tests.Mock;
 
 namespace DatabaseFeeder.Tests;
 
-public sealed class ModelInspectorTests
+public sealed class FeederModelTests
 {
     [Fact]
     public void FinalizedModelPreservesInheritedAndConfiguredColumnMappings()
@@ -16,8 +16,8 @@ public sealed class ModelInspectorTests
             Assert.Equal("sample", entity.Schema);
             var key = Assert.Single(entity.Properties, property => property.IsPrimaryKey);
             Assert.Equal("GUID", key.Column);
-            Assert.False(key.IsGenerated);
-            Assert.True(Assert.Single(entity.Properties, property => property.Name == "InternalId").IsGenerated);
+            Assert.False(key.IsDatabaseGenerated);
+            Assert.True(Assert.Single(entity.Properties, property => property.Name == "InternalId").IsDatabaseGenerated);
             Assert.Contains(entity.Properties, property => property.Name == "CreatedAt");
         });
 

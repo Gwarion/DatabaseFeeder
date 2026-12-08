@@ -1,3 +1,5 @@
+using DatabaseFeeder.Backend.Enums;
+using DatabaseFeeder.Backend.Generation.Requests;
 using DatabaseFeeder.Backend.Model;
 
 namespace DatabaseFeeder.Backend.Generation;
@@ -5,85 +7,94 @@ namespace DatabaseFeeder.Backend.Generation;
 /// <summary>Orders the selected tables parents-first and generates every primary key and foreign key of the run.</summary>
 internal static class GenerationPlanner
 {
-    public static IReadOnlyList<PlannedTable> CreatePlan(FeederModel model, RunRequest request)
+    public static IReadOnlyList<TablePlan> CreatePlan(FeederModel model, RunRequest request)
     {
-        var selected = request.Tables.Select(table => table.Entity).ToHashSet();
-        var relationships = request.Relationships.Where(BothTablesSelected).ToArray();
-        var pending = request.Tables.ToList();
-        var plan = new List<PlannedTable>();
+        var selectedRelationships = request.Relationships.Where(BothTablesSelected).ToArray();
+        var tablesToPlan = request.Tables.ToList();
+        var plan = new List<TablePlan>();
 
-        while (pending.Count > 0)
+        while (tablesToPlan.Count > 0)
         {
-            var next = pending.FirstOrDefault(ParentsArePlanned) ?? throw new InvalidOperationException("Relationships contain a cycle.");
-            plan.Add(PlanTable(model.GetEntity(next.Entity), next.RowCount, relationships, plan));
-            pending.Remove(next);
+            var nextTable = tablesToPlan.FirstOrDefault(AllParentsArePlanned)
+                ?? throw new InvalidOperationException($"Relationships contain a circular reference between {string.Join(", ", tablesToPlan.Select(table => model.GetEntity(table.Entity).Name))}.");
+
+            plan.Add(PlanTable(model.GetEntity(nextTable.Entity), nextTable.RowCount, selectedRelationships, plan));
+            tablesToPlan.Remove(nextTable);
         }
 
         return plan;
 
         bool BothTablesSelected(RelationshipRequest relationship) =>
-            selected.Contains(relationship.Entity) && selected.Contains(relationship.ParentEntity);
+            request.Tables.Any(table => table.Entity == relationship.Entity)
+            && request.Tables.Any(table => table.Entity == relationship.ParentEntity);
 
-        bool ParentsArePlanned(TableRequest table) =>
-            relationships.Where(relationship => relationship.Entity == table.Entity).All(relationship => IsPlanned(relationship.ParentEntity));
-
-        bool IsPlanned(string entity) => plan.Any(table => table.Entity.Id == entity);
+        bool AllParentsArePlanned(TableRequest table) => selectedRelationships
+            .Where(relationship => relationship.Entity == table.Entity)
+            .All(relationship => FindTablePlan(plan, relationship.ParentEntity) is not null);
     }
 
-    private static PlannedTable PlanTable(EntityMetadata entity, int rowCount, RelationshipRequest[] relationships, List<PlannedTable> plan)
+    /// <param name="requestedRowCount">Ignored for a quantity child: the owner rows decides the count</param>
+    private static TablePlan PlanTable(EntityMetadata entity, int requestedRowCount, RelationshipRequest[] selectedRelationships, List<TablePlan> plan)
     {
-        var incoming = relationships.Where(relationship => relationship.Entity == entity.Id).ToArray();
-        var quantity = incoming.SingleOrDefault(relationship => relationship.Kind == RelationshipKind.Quantity);
+        var parentRelationships = selectedRelationships.Where(relationship => relationship.Entity == entity.Id).ToArray();
+        var quantityRelationship = parentRelationships.SingleOrDefault(relationship => relationship.Kind == RelationshipKind.Quantity);
 
-        var table = quantity is null
-            ? new PlannedTable(entity, NewKeys(rowCount), null, null, [])
-            : PlanChildTable(entity, quantity, FindPlannedTable(plan, quantity.ParentEntity));
+        var table = quantityRelationship is null
+            ? new TablePlan(entity, GeneratePrimaryKeys(requestedRowCount))
+            : PlanQuantityChildTable(entity, quantityRelationship, FindTablePlan(plan, quantityRelationship.ParentEntity));
 
-        return table with { ForeignKeys = [.. incoming.Select(relationship => PlanForeignKey(table, relationship, FindPlannedTable(plan, relationship.ParentEntity)))] };
-    }
-
-    private static PlannedTable PlanChildTable(EntityMetadata entity, RelationshipRequest quantity, PlannedTable parent)
-    {
-        List<int> parentRows = [];
-
-        for (var parentRow = 0; parentRow < parent.RowCount; parentRow++)
+        // Foreign keys are added once the table exists: they need its row count and, for a quantity child, its owner rows.
+        return table with
         {
-            var childCount = Random.Shared.Next(quantity.MinChildren, quantity.MaxChildren + 1);
+            ForeignKeys = parentRelationships.ToDictionary(
+                relationship => relationship.ForeignKey,
+                relationship => PlanForeignKey(relationship, FindTablePlan(plan, relationship.ParentEntity)))
+        };
+
+        Guid[] PlanForeignKey(RelationshipRequest relationship, TablePlan parentTable) => relationship.Kind switch
+        {
+            RelationshipKind.Random => Random.Shared.GetItems(parentTable.PrimaryKeys, table.RowCount),
+            RelationshipKind.Quantity => [.. table.OwnerRows.Select(ownerRow => parentTable.PrimaryKeys[ownerRow])],
+            RelationshipKind.Ancestor => [.. Enumerable.Range(0, table.RowCount).Select(row => parentTable.PrimaryKeys[FindAncestorRow(table, row, parentTable)])],
+        };
+    }
+
+    private static TablePlan PlanQuantityChildTable(EntityMetadata entity, RelationshipRequest quantityRelationship, TablePlan ownerTable)
+    {
+        List<int> ownerRows = [];
+
+        for (var ownerRow = 0; ownerRow < ownerTable.RowCount; ownerRow++)
+        {
+            var childCount = Random.Shared.Next(quantityRelationship.MinChildren, quantityRelationship.MaxChildren + 1);
 
             for (var child = 0; child < childCount; child++)
-                parentRows.Add(parentRow);
+                ownerRows.Add(ownerRow);
         }
 
-        return new(entity, NewKeys(parentRows.Count), parent, [.. parentRows], []);
+        return new(entity, GeneratePrimaryKeys(ownerRows.Count), ownerTable, [.. ownerRows]);
     }
 
-    private static Guid[] NewKeys(int count) => [.. Enumerable.Range(0, count).Select(_ => Guid.NewGuid())];
-
-    private static PlannedForeignKey PlanForeignKey(PlannedTable table, RelationshipRequest relationship, PlannedTable parent)
+    /// <summary>Follows OwnerRows up the OwnerTable chain (child → owner → owner of the owner …) until it reaches the ancestor table.</summary>
+    private static int FindAncestorRow(TablePlan childTable, int row, TablePlan ancestorTable)
     {
-        var parentKeys = relationship.Kind == RelationshipKind.Random
-            ? Random.Shared.GetItems(parent.PrimaryKeys, table.RowCount)
-            : [.. Enumerable.Range(0, table.RowCount).Select(row => parent.PrimaryKeys[FindAncestorRow(table, row, parent)])];
+        var currentTable = childTable;
 
-        return new(relationship.ForeignKey, parentKeys);
-    }
-
-    /// <summary>Follows ParentRows up the quantity chain (child → parent → grandparent …) until it reaches the ancestor table.</summary>
-    private static int FindAncestorRow(PlannedTable table, int row, PlannedTable ancestor)
-    {
-        var current = table;
-
-        while (current.Entity.Id != ancestor.Entity.Id)
+        while (currentTable.Entity.Id != ancestorTable.Entity.Id)
         {
-            if (current.QuantityParent is null)
-                throw new InvalidOperationException($"{table.Entity.Name} has no quantity ancestor {ancestor.Entity.Name}. Use a random reference instead.");
+            if (currentTable.OwnerTable is null)
+                throw new InvalidOperationException($"{childTable.Entity.Name} has no quantity ancestor {ancestorTable.Entity.Name}. Use a random reference instead.");
 
-            row = current.ParentRows[row];
-            current = current.QuantityParent;
+            row = currentTable.OwnerRows[row];
+            currentTable = currentTable.OwnerTable;
         }
 
         return row;
     }
 
-    private static PlannedTable FindPlannedTable(List<PlannedTable> plan, string entity) => plan.Single(table => table.Entity.Id == entity);
+    /// <summary>Returns the planned table of the entity, null when it's not yet planned</summary>
+    private static TablePlan FindTablePlan(List<TablePlan> plan, string entity) => plan.SingleOrDefault(table => table.Entity.Id == entity);
+
+    /// <summary>Generate an array with x Guids</summary>
+    private static Guid[] GeneratePrimaryKeys(int count) => [.. Enumerable.Range(0, count).Select(_ => Guid.NewGuid())];
+
 }

@@ -1,6 +1,8 @@
-using DatabaseFeeder.Tests.Fixtures;
+using DatabaseFeeder.Backend.Enums;
 using DatabaseFeeder.Backend.Generation;
+using DatabaseFeeder.Backend.Generation.Requests;
 using DatabaseFeeder.Backend.Model;
+using DatabaseFeeder.Tests.Fixtures;
 
 namespace DatabaseFeeder.Tests;
 
@@ -55,8 +57,8 @@ public sealed class GenerationPlannerTests
         var account = GenerationPlanner.CreatePlan(model, new("target", [new(model.Named("User").Id, parentCount), new(model.Named("Account").Id, 1)],
             TestModel.OwnershipGraph(model, minimum, maximum))).Single(table => table.Entity.Name == "Account");
 
-        Assert.Equal(account.ParentRows.Order(), account.ParentRows);
-        var counts = account.ParentRows.CountBy(row => row).ToDictionary();
+        Assert.Equal(account.OwnerRows.Order(), account.OwnerRows);
+        var counts = account.OwnerRows.CountBy(row => row).ToDictionary();
         for (var parent = 0; parent < parentCount; parent++)
             Assert.InRange(counts.GetValueOrDefault(parent), minimum, maximum);
     }

@@ -1,7 +1,7 @@
-using DatabaseFeeder.Tests.Mock;
-using DatabaseFeeder.Tests.Fixtures;
 using DatabaseFeeder.Backend.Generation;
 using DatabaseFeeder.Backend.Model;
+using DatabaseFeeder.Tests.Fixtures;
+using DatabaseFeeder.Tests.Mock;
 
 namespace DatabaseFeeder.Tests;
 
@@ -32,7 +32,7 @@ public sealed class ColumnValueGeneratorTests
     public void RandomValuesRespectMappedBoundsAndDefinedEnums()
     {
         using var context = new BoundedContext();
-        var model = ModelInspector.Inspect(context.Model);
+        var model = FeederModel.FromContext(context);
         var table = Assert.Single(GenerationPlanner.CreatePlan(model, new("target", [new(model.Entities.Single().Id, 1000)], [])));
 
         for (var row = 0; row < 1000; row++)

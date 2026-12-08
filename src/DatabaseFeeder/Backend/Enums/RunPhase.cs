@@ -1,4 +1,4 @@
-namespace DatabaseFeeder.Backend.Execution;
+namespace DatabaseFeeder.Backend.Enums;
 
 internal enum RunPhase
 {

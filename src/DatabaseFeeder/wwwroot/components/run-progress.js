@@ -12,7 +12,7 @@ export function renderRunProgress(run) {
   const finished = run.isFinished;
   const deleting = run.phase === RunPhase.Deleting;
   const done = deleting ? run.rowsDeleted : run.rowsInserted;
-  const total = deleting ? run.rowsToDelete : run.totalRows;
+  const total = deleting ? run.rowsToDelete : run.rowsToInsert;
   const percent = total
     ? Math.min(PERCENT, Math.round(done / total * PERCENT))
     : run.status === RunStatus.Completed ? PERCENT : 0;

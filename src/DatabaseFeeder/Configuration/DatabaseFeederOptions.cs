@@ -15,11 +15,11 @@ namespace DatabaseFeeder.Configuration;
 /// </example>
 public sealed class DatabaseFeederOptions<TContext> where TContext : DbContext
 {
-    private readonly List<ValueGeneratorRegistration> generators = [];
+    private readonly List<ValueGeneratorRegistration> _generators = [];
 
     internal string ConnectionString { get; private set; }
 
-    internal IReadOnlyList<ValueGeneratorRegistration> Generators => generators;
+    internal IReadOnlyList<ValueGeneratorRegistration> Generators => _generators;
 
     /// <summary>Uses this connection string instead of the one <typeparamref name="TContext"/> is configured with.</summary>
     public DatabaseFeederOptions<TContext> UseConnectionString(string connectionString)
@@ -33,7 +33,7 @@ public sealed class DatabaseFeederOptions<TContext> where TContext : DbContext
     {
         ArgumentNullException.ThrowIfNull(configure);
 
-        configure(new EntityValueGenerators<TEntity>(generators));
+        configure(new EntityValueGenerators<TEntity>(_generators));
         return this;
     }
 }

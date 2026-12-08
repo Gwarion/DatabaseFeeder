@@ -39,10 +39,8 @@ public static class DatabaseFeederExtensions
         {
             using var scope = provider.CreateScope();
             var context = scope.ServiceProvider.GetRequiredService<TContext>();
-            return ValueGeneratorBinder.Bind(ModelInspector.Inspect(context.Model), options.Generators, provider) with
-            {
-                ConnectionString = options.ConnectionString ?? context.Database.GetConnectionString()
-            };
+
+            return ValueGeneratorBinder.Bind(FeederModel.FromContext(context, options.ConnectionString), options.Generators, provider);
         });
 
         services.AddSingleton<GraphStore>();

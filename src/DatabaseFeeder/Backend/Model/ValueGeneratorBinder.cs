@@ -10,14 +10,14 @@ internal static class ValueGeneratorBinder
         if (generators.Count == 0)
             return model;
 
-        var used = new HashSet<ValueGeneratorRegistration>();
+        var matchedGenerators = new HashSet<ValueGeneratorRegistration>();
         var errors = new List<string>();
 
         var entities = model.Entities
             .Select(entity => entity with { Properties = [.. entity.Properties.Select(property => BindProperty(entity, property))] })
             .ToArray();
 
-        errors.AddRange(generators.Except(used).Select(generator =>
+        errors.AddRange(generators.Except(matchedGenerators).Select(generator =>
             $"{generator.EntityType.Name}.{generator.PropertyName} has a custom generator but is not a mapped column of a table entity."));
 
         if (errors.Count > 0)
@@ -32,9 +32,9 @@ internal static class ValueGeneratorBinder
             if (generator is null)
                 return property;
 
-            used.Add(generator);
+            matchedGenerators.Add(generator);
 
-            if (property.IsPrimaryKey || property.IsGenerated)
+            if (property.IsPrimaryKey || property.IsDatabaseGenerated)
             {
                 var reason = property.IsPrimaryKey ? "the feeder generates primary keys so children can reference them" : "the database generates this column";
                 errors.Add($"{entity.Name}.{property.Name} cannot have a custom generator: {reason}.");

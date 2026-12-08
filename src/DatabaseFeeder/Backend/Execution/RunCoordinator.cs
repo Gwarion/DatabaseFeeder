@@ -1,86 +1,93 @@
+using DatabaseFeeder.Backend.Enums;
 using DatabaseFeeder.Backend.Generation;
+using DatabaseFeeder.Backend.Generation.Requests;
 using DatabaseFeeder.Backend.Model;
 
 namespace DatabaseFeeder.Backend.Execution;
 
-/// <summary>Runs one generation or emptying at a time in the background and keeps its progress for the UI to poll.</summary>
+///<summary>Runs one generation or emptying at a time in the background and keeps its progress for the UI to poll.</summary>
 internal sealed class RunCoordinator(FeederModel model)
 {
-    private readonly Lock startLock = new();
-    private RunSnapshot snapshot;
-    private CancellationTokenSource cancellation = new();
+    private readonly Lock _startLock = new();
 
-    /// <summary>The latest run's progress, or null before the first run. Swapping an immutable record is atomic, so readers need no lock.</summary>
-    public RunSnapshot Current => snapshot;
+    private RunProgress _progress;
+    public RunProgress Current => _progress;
+
+    private CancellationTokenSource _cancellationToken = new();
 
     /// <summary>Starts the run in the background, or returns null when the previous run is still going (a double click or a second tab).</summary>
-    public RunSnapshot Start(RunRequest request)
+    public RunProgress Start(RunRequest request)
     {
-        var plan = request.Mode is RunMode.Empty
-            ? []
-            : GenerationPlanner.CreatePlan(model, request);
-
-        var tablesToEmpty = request.Mode is RunMode.Empty || request.EmptyTablesFirst
-            ? request.Tables.Select(table => model.GetEntity(table.Entity)).ToArray()
-            : [];
-        var connectionString = model.ConnectionStringFor(request.Database);
-
-        lock (startLock)
+        lock (_startLock)
         {
-            if (snapshot is { IsFinished: false })
+            if (_progress is { IsFinished: false })
                 return null;
 
-            cancellation = new();
-            snapshot = new RunSnapshot(request.Mode)
+            _cancellationToken = new();
+
+            _progress = new RunProgress(request.Mode)
             {
-                Phase = tablesToEmpty.Length > 0 ? RunPhase.Deleting : RunPhase.Inserting,
-                TotalRows = plan.Sum(table => (long)table.RowCount)
+                Phase = request.Mode is RunMode.Empty || request.EmptyTablesFirst
+                    ? RunPhase.Deleting
+                    : RunPhase.Inserting
             };
         }
 
-        _ = Task.Run(() => ExecuteAsync(connectionString, tablesToEmpty, plan, cancellation.Token));
-        return snapshot;
+        var token = _cancellationToken.Token;
+
+        _ = Task.Run(() => RunAsync(request.Mode is RunMode.Empty
+            ? () => EmptyAsync(request, token)
+            : () => FeedAsync(request, token),
+            token));
+
+        return _progress;
     }
 
-    public void Cancel() => cancellation.Cancel();
+    public void Cancel() => _cancellationToken.Cancel();
 
-    private async Task ExecuteAsync(string connectionString, IReadOnlyList<EntityMetadata> tablesToEmpty, IReadOnlyList<PlannedTable> plan, CancellationToken token)
+    private async Task RunAsync(Func<Task> work, CancellationToken token)
     {
         try
         {
-            snapshot = snapshot with { Status = RunStatus.Running };
+            _progress = _progress with { Status = RunStatus.Running };
 
-            if (tablesToEmpty.Count > 0)
-                await SqlTableCleaner.DeleteAllRowsAsync(connectionString, tablesToEmpty, ShowDeleteProgress, token);
-
-            if (plan.Count > 0)
-            {
-                snapshot = snapshot with { Phase = RunPhase.Inserting, CurrentTable = null };
-                await SqlBulkWriter.WriteAsync(connectionString, plan, AddRowsWritten, token);
-            }
+            await work();
 
             Complete(RunStatus.Completed);
         }
-        // SqlClient reports a cancelled command as a SqlException or an OperationCanceledException depending on timing.
-        catch (Exception) when (token.IsCancellationRequested)
-        {
-            Complete(RunStatus.Cancelled);
-        }
-        catch (Exception exception)
-        {
-            Complete(RunStatus.Failed, exception.Message);
-        }
-
-        void ShowDeleteProgress(DeleteProgress progress) => snapshot = snapshot with
-        {
-            CurrentTable = progress.Table,
-            RowsDeleted = progress.RowsDeleted,
-            RowsToDelete = progress.RowsToDelete
-        };
-
-        void AddRowsWritten(int count) => snapshot = snapshot with { RowsInserted = snapshot.RowsInserted + count };
-
-        void Complete(RunStatus status, string error = null) =>
-            snapshot = snapshot with { Status = status, Error = error, CurrentTable = null };
+        catch (Exception) when (token.IsCancellationRequested) { Complete(RunStatus.Cancelled); }
+        catch (Exception exception) { Complete(RunStatus.Failed, exception.Message); }
     }
+
+    private Task EmptyAsync(RunRequest request, CancellationToken token)
+        => SqlTableCleaner.DeleteAllRowsAsync(model, request, OnDeleteProgress, token);
+
+    private async Task FeedAsync(RunRequest request, CancellationToken token)
+    {
+        var plan = GenerationPlanner.CreatePlan(model, request);
+
+        _progress = _progress with { RowsToInsert = plan.Sum(table => (long)table.RowCount) };
+
+        if (request.EmptyTablesFirst)
+            await EmptyAsync(request, token);
+
+        _progress = _progress with { Phase = RunPhase.Inserting, CurrentTable = null };
+
+        await SqlTableWriter.WriteAsync(model.GetDatabaseConnectionString(request.Database), plan, OnRowsWritten, token);
+    }
+
+    private void OnDeleteProgress(DeleteProgress progress) => _progress = _progress with
+    {
+        CurrentTable = progress.Table,
+        RowsDeleted = progress.RowsDeleted,
+        RowsToDelete = progress.RowsToDelete
+    };
+
+    private void OnRowsWritten(int count) => _progress = _progress with
+    {
+        RowsInserted = _progress.RowsInserted + count
+    };
+
+    private void Complete(RunStatus status, string error = null)
+        => _progress = _progress with { Status = status, Error = error, CurrentTable = null };
 }

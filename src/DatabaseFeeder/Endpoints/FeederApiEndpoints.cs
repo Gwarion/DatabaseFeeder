@@ -1,5 +1,5 @@
 using DatabaseFeeder.Backend.Execution;
-using DatabaseFeeder.Backend.Generation;
+using DatabaseFeeder.Backend.Generation.Requests;
 using DatabaseFeeder.Backend.Graph;
 using DatabaseFeeder.Backend.Model;
 using DatabaseFeeder.Endpoints.Responses;
@@ -32,7 +32,7 @@ internal static class FeederApiEndpoints
         api.MapGet("/model", (FeederModel model) => Results.Json(FeederModelResponse.From(model), Json));
 
         api.MapGet("/databases", async (FeederModel model, CancellationToken token) =>
-            Results.Json(await DatabaseCatalog.ListWritableDatabasesAsync(model, token), Json));
+            Results.Json(await DatabaseLoader.FetchCatalogsAsync(model, token), Json));
 
         api.MapGet("/graph", (GraphStore graphs) => graphs.Load() is { } graph
             ? Results.Text(graph, "application/json")
@@ -45,12 +45,12 @@ internal static class FeederApiEndpoints
         });
 
         api.MapPost("/run", async (HttpRequest request, RunCoordinator coordinator) =>
-            coordinator.Start(await request.ReadFromJsonAsync<RunRequest>(Json)) is { } run
-                ? Results.Json(run, Json, statusCode: StatusCodes.Status202Accepted)
+            coordinator.Start(await request.ReadFromJsonAsync<RunRequest>(Json)) is { } progress
+                ? Results.Json(progress, Json, statusCode: StatusCodes.Status202Accepted)
                 : Results.Problem(RunAlreadyActive, statusCode: StatusCodes.Status409Conflict));
 
-        api.MapGet("/run", (RunCoordinator coordinator) => coordinator.Current is { } run
-            ? Results.Json(run, Json)
+        api.MapGet("/run", (RunCoordinator coordinator) => coordinator.Current is { } progress
+            ? Results.Json(progress, Json)
             : Results.NoContent());
 
         api.MapPost("/run/cancel", (RunCoordinator coordinator) =>

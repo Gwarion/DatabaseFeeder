@@ -1,8 +1,10 @@
-using DatabaseFeeder.Tests.Mock;
-using DatabaseFeeder.Tests.Fixtures;
+using DatabaseFeeder.Backend.Enums;
 using DatabaseFeeder.Backend.Execution;
 using DatabaseFeeder.Backend.Generation;
+using DatabaseFeeder.Backend.Generation.Requests;
 using DatabaseFeeder.Backend.Model;
+using DatabaseFeeder.Tests.Fixtures;
+using DatabaseFeeder.Tests.Mock;
 using Microsoft.EntityFrameworkCore;
 
 namespace DatabaseFeeder.Tests;
@@ -15,14 +17,14 @@ public sealed class SqlBulkWriterTests
         await using var database = new SqlTestDatabase();
         await database.InitializeAsync();
         var context = database.Context;
-        var model = ModelInspector.Inspect(context.Model);
+        var model = FeederModel.FromContext(context);
         var customer = model.Named("Customer");
         var order = model.Named("Order");
         var plan = GenerationPlanner.CreatePlan(model, new(database.Name, [
             new(order.Id, 1),
             new(customer.Id, 1700)], [new(order.Id, "CustomerId", customer.Id, RelationshipKind.Quantity)]));
         long written = 0;
-        await SqlBulkWriter.WriteAsync(database.ConnectionString, plan, n => written += n, CancellationToken.None);
+        await SqlTableWriter.WriteAsync(database.ConnectionString, plan, n => written += n, CancellationToken.None);
 
         Assert.Equal(6800, written);
         Assert.Equal(1700, await context.Customers.CountAsync());
@@ -36,7 +38,7 @@ public sealed class SqlBulkWriterTests
         Assert.All(await context.Orders.GroupBy(o => o.CustomerId).Select(g => g.Count()).ToListAsync(), count => Assert.Equal(3, count));
 
         var append = GenerationPlanner.CreatePlan(model, new(database.Name, [new(customer.Id, 1)], []));
-        await SqlBulkWriter.WriteAsync(database.ConnectionString, append, _ => { }, CancellationToken.None);
+        await SqlTableWriter.WriteAsync(database.ConnectionString, append, _ => { }, CancellationToken.None);
         Assert.Equal(1701, await context.Customers.CountAsync());
         Assert.Equal(1701, await context.Customers.Select(c => c.InternalId).Distinct().CountAsync());
     }
@@ -53,7 +55,7 @@ public sealed class SqlBulkWriterTests
         var order = model.Named("Order");
         var plan = GenerationPlanner.CreatePlan(model, new(database.Name, [new(order.Id, 10)], []));
 
-        await SqlBulkWriter.WriteAsync(database.ConnectionString, plan, _ => { }, CancellationToken.None);
+        await SqlTableWriter.WriteAsync(database.ConnectionString, plan, _ => { }, CancellationToken.None);
 
         Assert.Equal(5, await context.Orders.CountAsync(o => o.Status == OrderStatus.Complete));
         Assert.Equal(5, await context.Orders.CountAsync(o => o.Status == OrderStatus.Pending));
@@ -67,11 +69,11 @@ public sealed class SqlBulkWriterTests
         await using var database = new SqlTestDatabase();
         await database.InitializeAsync();
         var context = database.Context;
-        var model = ModelInspector.Inspect(context.Model) with { ConnectionString = database.ConnectionString };
+        var model = FeederModel.FromContext(context, database.ConnectionString);
         var customer = model.Named("Customer");
         var order = model.Named("Order");
         var relationships = new List<RelationshipRequest> { new(order.Id, "CustomerId", customer.Id, RelationshipKind.Quantity) };
-        await SqlBulkWriter.WriteAsync(database.ConnectionString,
+        await SqlTableWriter.WriteAsync(database.ConnectionString,
             GenerationPlanner.CreatePlan(model, new(database.Name, [new(customer.Id, 20), new(order.Id, 1)], relationships)), _ => { }, CancellationToken.None);
 
         var coordinator = new RunCoordinator(model);
@@ -85,7 +87,7 @@ public sealed class SqlBulkWriterTests
         Assert.Equal(80, finished.RowsDeleted);
         Assert.Equal(80, finished.RowsToDelete);
         Assert.Equal(0, finished.RowsInserted);
-        Assert.Equal(0, finished.TotalRows);
+        Assert.Equal(0, finished.RowsToInsert);
         Assert.Equal(0, await context.Orders.CountAsync());
         Assert.Equal(0, await context.Customers.CountAsync());
     }
@@ -96,15 +98,16 @@ public sealed class SqlBulkWriterTests
         await using var database = new SqlTestDatabase();
         await database.InitializeAsync();
         var context = database.Context;
-        var model = ModelInspector.Inspect(context.Model);
+        var model = FeederModel.FromContext(context);
         var customer = model.Named("Customer");
         var order = model.Named("Order");
         var plan = GenerationPlanner.CreatePlan(model, new(database.Name, [new(customer.Id, 10), new(order.Id, 1)],
             [new(order.Id, "CustomerId", customer.Id, RelationshipKind.Quantity)]));
-        await SqlBulkWriter.WriteAsync(database.ConnectionString, plan, _ => { }, CancellationToken.None);
+        await SqlTableWriter.WriteAsync(database.ConnectionString, plan, _ => { }, CancellationToken.None);
 
         var progress = new List<DeleteProgress>();
-        await SqlTableCleaner.DeleteAllRowsAsync(database.ConnectionString, [customer, order], progress.Add, CancellationToken.None);
+        var request = new RunRequest(database.Name, [new(customer.Id, 0), new(order.Id, 0)], [], Mode: RunMode.Empty);
+        await SqlTableCleaner.DeleteAllRowsAsync(model, request, progress.Add, CancellationToken.None);
 
         Assert.Equal(0, await context.Customers.CountAsync());
         Assert.Equal(0, await context.Orders.CountAsync());

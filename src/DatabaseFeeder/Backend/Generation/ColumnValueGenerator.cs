@@ -1,5 +1,5 @@
-using System.Security.Cryptography;
 using DatabaseFeeder.Backend.Model;
+using System.Security.Cryptography;
 
 namespace DatabaseFeeder.Backend.Generation;
 
@@ -19,30 +19,24 @@ internal static class ColumnValueGenerator
     private static readonly TimeSpan TimeOfDayRange = TimeSpan.FromDays(1);
 
     /// <summary>
-    /// Decides once per column where its values come from: planned keys, a custom generator from the host app, or a built-in random value.
-    /// The returned function only looks up or produces the value for a row.
+    /// Decides once per column where its values come from: the planned primary keys, the planned foreign keys,
+    /// the generator injected in AddDatabaseFeeder, or a built-in random value. The returned function gives the value of a row.
     /// </summary>
-    public static Func<int, object> CreateColumn(PropertyMetadata property, PlannedTable table)
+    public static Func<int, object> For(PropertyMetadata property, TablePlan table)
     {
+        // primary keys are pre-generated
         if (property.IsPrimaryKey)
-        {
-            var keys = table.PrimaryKeys;
-            return row => keys[row];
-        }
+            return row => table.PrimaryKeys[row];
 
-        // A foreign key linked in this run always points at the generated parent, even when it has a custom generator.
-        if (table.ForeignKeys.SingleOrDefault(foreignKey => foreignKey.Property == property.Name) is { } foreignKey)
-        {
-            var parentKeys = foreignKey.ParentKeys;
+        // enforce the foreign key relationship by returning the parent key for the row
+        if (table.ForeignKeys.TryGetValue(property.Name, out var parentKeys))
             return row => parentKeys[row];
-        }
 
+        // use the injected generator if configured
         if (property.CustomGenerator is { } custom)
-        {
-            var rowCount = table.RowCount;
-            return row => custom(row, rowCount);
-        }
+            return row => custom(row, table.RowCount);
 
+        // falls back to the default random generator
         var random = RandomGenerator(property);
         return _ => random();
     }
@@ -54,7 +48,7 @@ internal static class ColumnValueGenerator
         return type switch
         {
             { IsEnum: true } => RandomEnum(type),
-            _ when IsInteger() => RandomInteger(IntegerUpperBound()),
+            _ when IsInteger() => RandomInteger(type),
             _ when type == typeof(string) => RandomString(MaxLength(MaxStringLength)),
             _ when type == typeof(byte[]) => RandomBytes(MaxLength(MaxBinaryLength)),
             _ when type == typeof(Guid) => () => Guid.NewGuid(),
@@ -72,21 +66,26 @@ internal static class ColumnValueGenerator
 
         bool IsInteger() => Type.GetTypeCode(type) is >= TypeCode.SByte and <= TypeCode.UInt64;
 
+        int MaxLength(int cap) => Math.Min(property.EfProperty.GetMaxLength() ?? cap, cap);
+    }
+
+    private static Func<object> RandomInteger(Type type)
+    {
+        return () => Convert.ChangeType(Random.Shared.Next(IntegerUpperBound()), type);
+
         int IntegerUpperBound() => Type.GetTypeCode(type) switch
         {
             TypeCode.SByte => sbyte.MaxValue + 1,
             TypeCode.Byte => byte.MaxValue + 1,
             _ => MaxInteger
         };
-
-        int MaxLength(int cap) => Math.Min(property.EfProperty.GetMaxLength() ?? cap, cap);
-
-        Func<object> RandomInteger(int upperBound) => () => Convert.ChangeType(Random.Shared.Next(upperBound), type);
     }
 
-    private static Func<object> RandomString(int length) => () => Random.Shared.GetString(Alphabet, length);
+    private static Func<object> RandomString(int length)
+        => () => Random.Shared.GetString(Alphabet, length);
 
-    private static Func<object> RandomBytes(int length) => () => RandomNumberGenerator.GetBytes(length);
+    private static Func<object> RandomBytes(int length)
+        => () => RandomNumberGenerator.GetBytes(length);
 
     private static Func<object> RandomEnum(Type type)
     {
@@ -103,7 +102,9 @@ internal static class ColumnValueGenerator
         return () => decimal.Round((decimal)Random.Shared.NextDouble() * magnitude, scale, MidpointRounding.ToZero);
     }
 
-    private static DateTime RandomPastDate() => DateTime.UtcNow - RandomSpan(DateRange);
+    private static DateTime RandomPastDate()
+        => DateTime.UtcNow - RandomSpan(DateRange);
 
-    private static TimeSpan RandomSpan(TimeSpan range) => TimeSpan.FromSeconds(Random.Shared.NextDouble() * range.TotalSeconds);
+    private static TimeSpan RandomSpan(TimeSpan range)
+        => TimeSpan.FromSeconds(Random.Shared.NextDouble() * range.TotalSeconds);
 }

@@ -8,9 +8,9 @@ namespace DatabaseFeeder.Configuration;
 /// </summary>
 public sealed class EntityValueGenerators<TEntity> where TEntity : class
 {
-    private readonly List<ValueGeneratorRegistration> generators;
+    private readonly List<ValueGeneratorRegistration> _generators;
 
-    internal EntityValueGenerators(List<ValueGeneratorRegistration> generators) => this.generators = generators;
+    internal EntityValueGenerators(List<ValueGeneratorRegistration> generators) => _generators = generators;
 
     /// <summary>Generates the property from the row being generated, for example <c>value => $"user{value.Row}@test.local"</c>.</summary>
     public EntityValueGenerators<TEntity> Property<TValue>(Expression<Func<TEntity, TValue>> property, Func<ValueContext, TValue> generator)
@@ -36,8 +36,8 @@ public sealed class EntityValueGenerators<TEntity> where TEntity : class
 
     private EntityValueGenerators<TEntity> Add(string propertyName, Func<ValueContext, object> generator)
     {
-        generators.RemoveAll(existing => existing.EntityType == typeof(TEntity) && existing.PropertyName == propertyName);
-        generators.Add(new(typeof(TEntity), propertyName, generator));
+        _generators.RemoveAll(existing => existing.EntityType == typeof(TEntity) && existing.PropertyName == propertyName);
+        _generators.Add(new(typeof(TEntity), propertyName, generator));
         return this;
     }
 

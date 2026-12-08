@@ -1,7 +1,9 @@
-using DatabaseFeeder.Tests.Mock;
+using DatabaseFeeder.Backend.Enums;
 using DatabaseFeeder.Backend.Generation;
+using DatabaseFeeder.Backend.Generation.Requests;
 using DatabaseFeeder.Backend.Model;
 using DatabaseFeeder.Configuration;
+using DatabaseFeeder.Tests.Mock;
 using Microsoft.EntityFrameworkCore;
 
 namespace DatabaseFeeder.Tests.Fixtures;
@@ -16,7 +18,7 @@ internal static class TestModel
         configure?.Invoke(options);
 
         using var context = new MockDbContext(new DbContextOptionsBuilder<MockDbContext>().UseSqlServer(MetadataOnlyConnection).Options);
-        return ValueGeneratorBinder.Bind(ModelInspector.Inspect(context.Model), options.Generators);
+        return ValueGeneratorBinder.Bind(FeederModel.FromContext(context), options.Generators);
     }
 
     public static EntityMetadata Named(this FeederModel model, string name) => model.Entities.Single(entity => entity.Name == name);
@@ -28,9 +30,9 @@ internal static class TestModel
         new(model.Named("Computer").Id, "UserId", model.Named("User").Id, RelationshipKind.Ancestor)
     ];
 
-    public static object GenerateValue(PlannedTable table, string property, int row) =>
-        ColumnValueGenerator.CreateColumn(table.Entity.Properties.Single(item => item.Name == property), table)(row);
+    public static object GenerateValue(TablePlan table, string property, int row) =>
+        ColumnValueGenerator.For(table.Entity.Properties.Single(item => item.Name == property), table)(row);
 
-    public static Guid[] GenerateGuidColumn(PlannedTable table, string property) =>
+    public static Guid[] GenerateGuidColumn(TablePlan table, string property) =>
         [.. Enumerable.Range(0, table.RowCount).Select(row => Assert.IsType<Guid>(GenerateValue(table, property, row)))];
 }
