@@ -21,7 +21,7 @@ internal static class ModelInspector
             .Select(property => DescribeProperty(entity, property, table))
             .ToArray();
 
-        return new(entity.Name, entity.ClrType.Name, entity.GetSchema() ?? DefaultSchema, entity.GetTableName(), properties);
+        return new(entity.Name, entity.HasSharedClrType ? entity.Name : entity.ClrType.Name, entity.GetSchema() ?? DefaultSchema, entity.GetTableName(), properties);
     }
 
     private static PropertyMetadata DescribeProperty(IEntityType entity, IProperty property, StoreObjectIdentifier table)
