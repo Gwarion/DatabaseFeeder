@@ -24,6 +24,31 @@ public sealed class GenerationPlannerTests
     }
 
     [Fact]
+    public void EnforcedForeignKeysMustBeLinkedToAParentTable()
+    {
+        var parent = model.Named("Customer");
+        var child = model.Named("Order");
+
+        var unlinked = GenerationPlanner.CreatePlan(model, new("target", [new(child.Id, 3)], []));
+        var error = Assert.Throws<InvalidOperationException>(() => GenerationPlanner.EnsureForeignKeysAreLinked(unlinked));
+        Assert.Contains("Orders.CustomerId needs a link to Customers", error.Message);
+
+        var linked = GenerationPlanner.CreatePlan(model, new("target", [new(child.Id, 3), new(parent.Id, 1)],
+            [new(child.Id, "CustomerId", parent.Id, RelationshipKind.Random)]));
+        GenerationPlanner.EnsureForeignKeysAreLinked(linked);
+    }
+
+    [Fact]
+    public void UnlinkedNullableForeignKeyIsNullOnlyWhenForeignKeysAreEnforced()
+    {
+        var table = Assert.Single(GenerationPlanner.CreatePlan(model, new("target", [new(model.Named("Customer").Id, 2)], [])));
+
+        GenerationPlanner.EnsureForeignKeysAreLinked([table]);
+        Assert.Null(TestModel.GenerateValue(table, "ReferredById", 0, foreignKeysEnforced: true));
+        Assert.IsType<Guid>(TestModel.GenerateValue(table, "ReferredById", 0));
+    }
+
+    [Fact]
     public void ChildOnlySelectionUsesItsOwnRowCount()
     {
         var table = Assert.Single(GenerationPlanner.CreatePlan(model, new("target", [new(model.Named("Computer").Id, 17)], TestModel.OwnershipGraph(model))));

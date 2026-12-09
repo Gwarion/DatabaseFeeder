@@ -20,7 +20,7 @@ public sealed class SqlRelationshipTests
         var plan = GenerationPlanner.CreatePlan(model, new(database.Name,
             [new(model.Named("Computer").Id, 1), new(model.Named("Account").Id, 1), new(model.Named("User").Id, 2200)], graph));
         long written = 0;
-        await SqlTableWriter.WriteAsync(database.ConnectionString, plan, count => written += count, CancellationToken.None);
+        await SqlTableWriter.WriteAsync(model, database.Name, plan, count => written += count, CancellationToken.None);
         Assert.Equal(plan.Sum(t => t.RowCount), written);
 
         var users = await context.Set<User>().AsNoTracking().ToListAsync();
@@ -38,7 +38,7 @@ public sealed class SqlRelationshipTests
         Assert.All(computers, c => Assert.True(c.InternalId > 0));
 
         var append = GenerationPlanner.CreatePlan(model, new(database.Name, [new(model.Named("Computer").Id, 17)], graph));
-        await SqlTableWriter.WriteAsync(database.ConnectionString, append, _ => { }, CancellationToken.None);
+        await SqlTableWriter.WriteAsync(model, database.Name, append, _ => { }, CancellationToken.None);
         Assert.Equal(users.Count, await context.Set<User>().CountAsync());
         Assert.Equal(accounts.Count, await context.Set<Account>().CountAsync());
         Assert.Equal(computers.Count + 17, await context.Set<Computer>().CountAsync());

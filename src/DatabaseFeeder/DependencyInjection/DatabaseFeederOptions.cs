@@ -1,30 +1,31 @@
+using DatabaseFeeder.Configuration;
 using Microsoft.EntityFrameworkCore;
 
-namespace DatabaseFeeder.Configuration;
+namespace DatabaseFeeder.DependencyInjection;
 
-/// <summary>
-/// Configures <c>AddDatabaseFeeder</c>. Every property without a custom generator keeps the feeder's built-in random value.
-/// </summary>
-/// <example>
-/// <code>
-/// services.AddDatabaseFeeder&lt;ShopContext&gt;(feeder => feeder
-///     .Entity&lt;User&gt;(user => user
-///         .Property(u => u.Email, value => $"user{value.Row}@test.local")
-///         .Property(u => u.DisplayName, () => Names.Pick())));
-/// </code>
-/// </example>
 public sealed class DatabaseFeederOptions<TContext> where TContext : DbContext
 {
     private readonly List<ValueGeneratorRegistration> _generators = [];
-
-    internal string ConnectionString { get; private set; }
-
     internal IReadOnlyList<ValueGeneratorRegistration> Generators => _generators;
 
-    /// <summary>Uses this connection string instead of the one <typeparamref name="TContext"/> is configured with.</summary>
+    internal string ConnectionString { get; private set; }
+    internal bool ForeignKeyConstraintsEnabled { get; private set; }
+
+    /// <summary>Uses this connection string instead of the one <typeparamref name="TContext"/> is configured with</summary>
     public DatabaseFeederOptions<TContext> UseConnectionString(string connectionString)
     {
         ConnectionString = connectionString;
+        return this;
+    }
+
+    /// <summary>
+    /// Makes the database check foreign key (and CHECK) 
+    /// Off (by default) : rows are inserted as generated and an unlinked foreign key gets a random value
+    /// On : every foreign key column must be linked to a selected parent table
+    /// </summary>
+    public DatabaseFeederOptions<TContext> EnableForeignKeyConstraints()
+    {
+        ForeignKeyConstraintsEnabled = true;
         return this;
     }
 

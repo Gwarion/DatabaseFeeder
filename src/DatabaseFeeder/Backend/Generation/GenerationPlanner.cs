@@ -1,6 +1,7 @@
 using DatabaseFeeder.Backend.Enums;
 using DatabaseFeeder.Backend.Generation.Requests;
 using DatabaseFeeder.Backend.Model;
+using Microsoft.EntityFrameworkCore;
 
 namespace DatabaseFeeder.Backend.Generation;
 
@@ -33,7 +34,23 @@ internal static class GenerationPlanner
             .All(relationship => FindTablePlan(plan, relationship.ParentEntity) is not null);
     }
 
-    /// <param name="requestedRowCount">Ignored for a quantity child: the owner rows decides the count</param>
+    /// <summary>
+    /// Fail early if FK are enforced and some relations are detected missing in the graph based on EF metadata
+    /// </summary>
+    public static void EnsureForeignKeysAreLinked(IReadOnlyList<TablePlan> plan)
+    {
+        var missingLinks = plan
+            .SelectMany(table => table.Entity.WritableProperties
+                .Where(property => !property.IsNullable && property.CustomGenerator is null && !table.ForeignKeys.ContainsKey(property.Name))
+                .SelectMany(property => property.EfProperty.GetContainingForeignKeys()
+                    .Select(foreignKey => $"{table.Entity.Table}.{property.Column} needs a link to {foreignKey.PrincipalEntityType.GetTableName()}")))
+            .Distinct()
+            .ToArray();
+
+        if (missingLinks.Length > 0)
+            throw new InvalidOperationException($"FK are enabled. Following links are missing : {string.Join("; ", missingLinks)}");
+    }
+    
     private static TablePlan PlanTable(EntityMetadata entity, int requestedRowCount, RelationshipRequest[] selectedRelationships, List<TablePlan> plan)
     {
         var parentRelationships = selectedRelationships.Where(relationship => relationship.Entity == entity.Id).ToArray();
@@ -74,7 +91,7 @@ internal static class GenerationPlanner
         return new(entity, GeneratePrimaryKeys(ownerRows.Count), ownerTable, [.. ownerRows]);
     }
 
-    /// <summary>Follows OwnerRows up the OwnerTable chain (child → owner → owner of the owner …) until it reaches the ancestor table.</summary>
+    /// <summary>Follows OwnerRows up the OwnerTable chain (child → parent → grandparent ...) until it reaches the ancestor table.</summary>
     private static int FindAncestorRow(TablePlan childTable, int row, TablePlan ancestorTable)
     {
         var currentTable = childTable;

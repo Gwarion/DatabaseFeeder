@@ -66,6 +66,9 @@ internal sealed class RunCoordinator(FeederModel model)
     {
         var plan = GenerationPlanner.CreatePlan(model, request);
 
+        if (model.EnforceForeignKeys)
+            GenerationPlanner.EnsureForeignKeysAreLinked(plan);
+
         _progress = _progress with { RowsToInsert = plan.Sum(table => (long)table.RowCount) };
 
         if (request.EmptyTablesFirst)
@@ -73,7 +76,7 @@ internal sealed class RunCoordinator(FeederModel model)
 
         _progress = _progress with { Phase = RunPhase.Inserting, CurrentTable = null };
 
-        await SqlTableWriter.WriteAsync(model.GetDatabaseConnectionString(request.Database), plan, OnRowsWritten, token);
+        await SqlTableWriter.WriteAsync(model, request, plan, OnRowsWritten, token);
     }
 
     private void OnDeleteProgress(DeleteProgress progress) => _progress = _progress with

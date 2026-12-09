@@ -1,4 +1,5 @@
 using DatabaseFeeder.Backend.Generation;
+using DatabaseFeeder.Backend.Generation.Requests;
 using DatabaseFeeder.Backend.Model;
 using Microsoft.Data.SqlClient;
 using System.Data;
@@ -10,20 +11,21 @@ internal static class SqlTableWriter
     private const int BatchSize = 5_000;
     private const SqlBulkCopyOptions CopyOptions = SqlBulkCopyOptions.TableLock | SqlBulkCopyOptions.KeepNulls;
 
-    public static async Task WriteAsync(string connectionString, IReadOnlyList<TablePlan> plan, Action<int> onRowsWritten, CancellationToken cancellationToken)
+    public static async Task WriteAsync(FeederModel model, RunRequest request, IReadOnlyList<TablePlan> plan, Action<int> onRowsWritten, CancellationToken cancellationToken)
     {
-        await using var connection = new SqlConnection(connectionString);
+        await using var connection = new SqlConnection(model.GetDatabaseConnectionString(request.Database));
         await connection.OpenAsync(cancellationToken);
 
         foreach (var table in plan)
-            await WriteTableAsync(connection, table, onRowsWritten, cancellationToken);
+            await WriteTableAsync(connection, table, model.EnforceForeignKeys, onRowsWritten, cancellationToken);
     }
 
-    private static async Task WriteTableAsync(SqlConnection connection, TablePlan table, Action<int> onRowsWritten, CancellationToken cancellationToken)
+    private static async Task WriteTableAsync(SqlConnection connection, TablePlan table, bool checkConstraints, Action<int> onRowsWritten, CancellationToken cancellationToken)
     {
         var properties = table.Entity.WritableProperties.ToArray();
+        var options = checkConstraints ? CopyOptions | SqlBulkCopyOptions.CheckConstraints : CopyOptions;
 
-        using var bulkCopy = new SqlBulkCopy(connection, CopyOptions, null)
+        using var bulkCopy = new SqlBulkCopy(connection, options, null)
         {
             DestinationTableName = (table.Entity.Schema, table.Entity.Table).ToQualifiedName(),
             BatchSize = BatchSize,
@@ -39,7 +41,7 @@ internal static class SqlTableWriter
         }
 
         // for each property : fetch the generator delegate
-        var columnGenerators = properties.Select(property => GetDatabaseValueGenerator(property, table)).ToArray();
+        var columnGenerators = properties.Select(property => GetDatabaseValueGenerator(property, table, checkConstraints)).ToArray();
 
         // Reused for every row: DataTable.Rows.Add copies the values.
         var rowValues = new object[columnGenerators.Length];
@@ -64,9 +66,9 @@ internal static class SqlTableWriter
     }
 
     /// <summary>Gets the value generator of the property, then converts its values to what the database column expects</summary>
-    private static Func<int, object> GetDatabaseValueGenerator(PropertyMetadata property, TablePlan table)
+    private static Func<int, object> GetDatabaseValueGenerator(PropertyMetadata property, TablePlan table, bool foreignKeysEnforced)
     {
-        var generate = ColumnValueGenerator.For(property, table);
+        var generate = ColumnValueGenerator.For(property, table, foreignKeysEnforced);
         var converter = property.EfProperty.GetTypeMapping().Converter;
 
         return converter is null

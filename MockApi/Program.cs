@@ -1,4 +1,4 @@
-using DatabaseFeeder;
+using DatabaseFeeder.DependencyInjection;
 using MockApi.Infrastructure;
 using MockApi.Infrastructure.Entities;
 

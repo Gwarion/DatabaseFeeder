@@ -24,7 +24,7 @@ public sealed class SqlRandomReferenceTests
             [new(line, 1), new(order, 1), new(product, 17), new(customer, 1000)],
             [new(order, "CustomerId", customer, RelationshipKind.Quantity, 2, 2), new(line, "OrderId", order, RelationshipKind.Quantity, 3, 3),
              new(line, "ProductId", product, RelationshipKind.Random)]));
-        await SqlTableWriter.WriteAsync(database.ConnectionString, plan, _ => { }, CancellationToken.None);
+        await SqlTableWriter.WriteAsync(model, database.Name, plan, _ => { }, CancellationToken.None);
 
         Assert.Equal(6000, await context.OrderLines.CountAsync());
         Assert.Equal(6000, await context.OrderLines.Join(context.Orders,

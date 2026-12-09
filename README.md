@@ -37,6 +37,18 @@ The feeder opens separate SQL connections with the selected database as `Initial
 
 Relationships are not read from the `DbContext`. You draw them once in the UI and click **Save graph**: the graph is written to `database-feeder.graph.json` in your app's content root (override with the `DatabaseFeeder:GraphFile` setting) and loaded automatically on every start. Commit that file next to your API project.
 
+### Foreign key constraints
+
+By default rows are inserted as generated: SQL Server does not check foreign keys (or CHECK constraints) during the bulk insert and marks them as not trusted. That lets you feed a single child table, whose unlinked foreign keys get random values.
+
+Call `EnableForeignKeyConstraints()` when the inserted data must be consistent:
+
+```csharp
+builder.Services.AddDatabaseFeeder<YourContext>(options => options.EnableForeignKeyConstraints());
+```
+
+Every insert then checks the constraints. Before anything is deleted or inserted, the run fails if a required foreign key column is not linked to a selected parent table in the graph and has no custom generator, with a message such as `Orders.CustomerId needs a link to Customers`. An unlinked nullable foreign key (`Users.ManagerId`) is written as `NULL` instead of a random value; link it or give it a custom generator to fill it.
+
 ### Custom value generators
 
 Every column gets a random value by default. To choose the values of a property without adding attributes to your model, set a generator when you register the feeder:

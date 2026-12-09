@@ -1,4 +1,5 @@
 using DatabaseFeeder.Backend.Model;
+using Microsoft.EntityFrameworkCore;
 using System.Security.Cryptography;
 
 namespace DatabaseFeeder.Backend.Generation;
@@ -22,7 +23,7 @@ internal static class ColumnValueGenerator
     /// Decides once per column where its values come from: the planned primary keys, the planned foreign keys,
     /// the generator injected in AddDatabaseFeeder, or a built-in random value. The returned function gives the value of a row.
     /// </summary>
-    public static Func<int, object> For(PropertyMetadata property, TablePlan table)
+    public static Func<int, object> For(PropertyMetadata property, TablePlan table, bool foreignKeysEnforced = false)
     {
         // primary keys are pre-generated
         if (property.IsPrimaryKey)
@@ -32,9 +33,13 @@ internal static class ColumnValueGenerator
         if (table.ForeignKeys.TryGetValue(property.Name, out var parentKeys))
             return row => parentKeys[row];
 
-        // use the injected generator if configured
+        // use the injected random value generator if any
         if (property.CustomGenerator is { } custom)
             return row => custom(row, table.RowCount);
+
+        // set nullable foreign key to null if the contraint is enforced and the parent table not selected
+        if (foreignKeysEnforced && property.IsNullable && property.EfProperty.IsForeignKey())
+            return _ => null;
 
         // falls back to the default random generator
         var random = RandomGenerator(property);

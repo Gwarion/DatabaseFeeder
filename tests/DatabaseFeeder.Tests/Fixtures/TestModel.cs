@@ -2,7 +2,7 @@ using DatabaseFeeder.Backend.Enums;
 using DatabaseFeeder.Backend.Generation;
 using DatabaseFeeder.Backend.Generation.Requests;
 using DatabaseFeeder.Backend.Model;
-using DatabaseFeeder.Configuration;
+using DatabaseFeeder.DependencyInjection;
 using DatabaseFeeder.Tests.Mock;
 using Microsoft.EntityFrameworkCore;
 
@@ -30,8 +30,8 @@ internal static class TestModel
         new(model.Named("Computer").Id, "UserId", model.Named("User").Id, RelationshipKind.Ancestor)
     ];
 
-    public static object GenerateValue(TablePlan table, string property, int row) =>
-        ColumnValueGenerator.For(table.Entity.Properties.Single(item => item.Name == property), table)(row);
+    public static object GenerateValue(TablePlan table, string property, int row, bool foreignKeysEnforced = false) =>
+        ColumnValueGenerator.For(table.Entity.Properties.Single(item => item.Name == property), table, foreignKeysEnforced)(row);
 
     public static Guid[] GenerateGuidColumn(TablePlan table, string property) =>
         [.. Enumerable.Range(0, table.RowCount).Select(row => Assert.IsType<Guid>(GenerateValue(table, property, row)))];

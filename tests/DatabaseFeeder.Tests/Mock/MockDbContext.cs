@@ -27,6 +27,7 @@ public sealed class MockDbContext(DbContextOptions<MockDbContext> options) : DbC
         modelBuilder.Entity<Customer>().Property(x => x.Name).HasMaxLength(120);
         modelBuilder.Entity<Order>().Property(x => x.Status).HasConversion<byte>();
         modelBuilder.Entity<Order>().Property(x => x.Total).HasPrecision(18, 2);
+        modelBuilder.Entity<Customer>().HasOne<Customer>().WithMany().HasForeignKey(x => x.ReferredById);
         modelBuilder.Entity<Order>().HasOne(x => x.Customer).WithMany(x => x.Orders).HasForeignKey(x => x.CustomerId);
         modelBuilder.Entity<Product>().Property(x => x.Name).HasMaxLength(160);
         modelBuilder.Entity<Product>().Property(x => x.Price).HasPrecision(18, 2);

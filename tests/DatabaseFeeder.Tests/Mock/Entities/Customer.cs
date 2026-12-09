@@ -6,5 +6,6 @@ public sealed class Customer : EntityBase
 {
     [Column("DisplayName")]
     public string Name { get; set; } = "";
+    public Guid? ReferredById { get; set; }
     public ICollection<Order> Orders { get; set; } = [];
 }
