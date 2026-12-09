@@ -13,8 +13,8 @@ public sealed class CustomValueGeneratorTests
     public void ConfiguredPropertiesUseTheirGeneratorAndEveryOtherPropertyStaysRandom()
     {
         var model = TestModel.Create(feeder => feeder
-            .Entity<Customer>(customer => customer.Property(c => c.Name, value => $"customer-{value.Row}-of-{value.RowCount}"))
-            .Entity<Product>(product => product.Property(p => p.Price, () => 42.5m)));
+            .UsePropertyValueGenerator((Customer c) => c.Name, value => $"customer-{value.Row}-of-{value.RowCount}")
+            .UsePropertyValueGenerator((Product p) => p.Price, () => 42.5m));
         var customer = model.Named("Customer");
         var table = Assert.Single(GenerationPlanner.CreatePlan(model, new("target", [new(customer.Id, 3)], [])));
 
@@ -32,8 +32,8 @@ public sealed class CustomValueGeneratorTests
     {
         var fixedDate = new DateTime(2020, 1, 1);
         var model = TestModel.Create(feeder => feeder
-            .Entity<EntityBase>(entity => entity.Property(e => e.CreatedAt, () => fixedDate))
-            .Entity<Order>(order => order.Property(o => o.CreatedAt, () => fixedDate.AddDays(1))));
+            .UsePropertyValueGenerator((EntityBase e) => e.CreatedAt, () => fixedDate)
+            .UsePropertyValueGenerator((Order o) => o.CreatedAt, () => fixedDate.AddDays(1)));
 
         foreach (var entity in model.Entities)
         {
@@ -46,7 +46,7 @@ public sealed class CustomValueGeneratorTests
     public void ForeignKeyGeneratorIsUsedOnlyWhenTheRunDoesNotLinkIt()
     {
         var known = Guid.NewGuid();
-        var model = TestModel.Create(feeder => feeder.Entity<Order>(order => order.Property(o => o.CustomerId, () => known)));
+        var model = TestModel.Create(feeder => feeder.UsePropertyValueGenerator((Order o) => o.CustomerId, () => known));
         var order = model.Named("Order");
         var customer = model.Named("Customer");
 
@@ -62,7 +62,7 @@ public sealed class CustomValueGeneratorTests
     [Fact]
     public void ShadowOrNamedPropertiesCanBeConfiguredByName()
     {
-        var model = TestModel.Create(feeder => feeder.Entity<User>(user => user.Property("Name", value => $"named-{value.Row}")));
+        var model = TestModel.Create(feeder => feeder.UsePropertyValueGenerator<User>("Name", value => $"named-{value.Row}"));
         var table = Assert.Single(GenerationPlanner.CreatePlan(model, new("target", [new(model.Named("User").Id, 1)], [])));
 
         Assert.Equal("named-0", TestModel.GenerateValue(table, "Name", 0));
@@ -72,10 +72,9 @@ public sealed class CustomValueGeneratorTests
     public void MisconfiguredGeneratorsFailWithEveryProblemListed()
     {
         var error = Assert.Throws<InvalidOperationException>(() => TestModel.Create(feeder => feeder
-            .Entity<Customer>(customer => customer
-                .Property(c => c.Guid, Guid.NewGuid)
-                .Property(c => c.InternalId, () => 1)
-                .Property("Missing", _ => 1))));
+            .UsePropertyValueGenerator((Customer c) => c.Guid, Guid.NewGuid)
+            .UsePropertyValueGenerator((Customer c) => c.InternalId, () => 1)
+            .UsePropertyValueGenerator<Customer>("Missing", _ => 1)));
 
         Assert.Contains("Customer.Guid", error.Message);
         Assert.Contains("Customer.InternalId", error.Message);
@@ -86,13 +85,13 @@ public sealed class CustomValueGeneratorTests
     public void SelectorMustBeADirectProperty()
     {
         Assert.Throws<ArgumentException>(() => TestModel.Create(feeder => feeder
-            .Entity<Customer>(customer => customer.Property(c => c.Name.Length, () => 1))));
+            .UsePropertyValueGenerator((Customer c) => c.Name.Length, () => 1)));
     }
 
     [Fact]
     public void NullForANonNullableColumnIsReportedWithThePropertyName()
     {
-        var model = TestModel.Create(feeder => feeder.Entity<Customer>(customer => customer.Property(c => c.Name, () => null!)));
+        var model = TestModel.Create(feeder => feeder.UsePropertyValueGenerator((Customer c) => c.Name, () => null!));
         var table = Assert.Single(GenerationPlanner.CreatePlan(model, new("target", [new(model.Named("Customer").Id, 1)], [])));
 
         Assert.Contains("Customer.Name", Assert.Throws<InvalidOperationException>(() => TestModel.GenerateValue(table, "Name", 0)).Message);

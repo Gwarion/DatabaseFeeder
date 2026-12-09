@@ -24,7 +24,7 @@ public sealed class SqlBulkWriterTests
             new(order.Id, 1),
             new(customer.Id, 1700)], [new(order.Id, "CustomerId", customer.Id, RelationshipKind.Quantity)]));
         long written = 0;
-        await SqlTableWriter.WriteAsync(model, database.Name, plan, n => written += n, CancellationToken.None);
+        await SqlTableWriter.WriteAsync(model, new(database.Name, [], []), plan, n => written += n, CancellationToken.None);
 
         Assert.Equal(6800, written);
         Assert.Equal(1700, await context.Customers.CountAsync());
@@ -38,7 +38,7 @@ public sealed class SqlBulkWriterTests
         Assert.All(await context.Orders.GroupBy(o => o.CustomerId).Select(g => g.Count()).ToListAsync(), count => Assert.Equal(3, count));
 
         var append = GenerationPlanner.CreatePlan(model, new(database.Name, [new(customer.Id, 1)], []));
-        await SqlTableWriter.WriteAsync(model, database.Name, append, _ => { }, CancellationToken.None);
+        await SqlTableWriter.WriteAsync(model, new(database.Name, [], []), append, _ => { }, CancellationToken.None);
         Assert.Equal(1701, await context.Customers.CountAsync());
         Assert.Equal(1701, await context.Customers.Select(c => c.InternalId).Distinct().CountAsync());
     }
@@ -80,13 +80,13 @@ public sealed class SqlBulkWriterTests
         await using var database = new SqlTestDatabase();
         await database.InitializeAsync();
         var context = database.Context;
-        var model = TestModel.Create(feeder => feeder.Entity<Order>(order => order
-            .Property(o => o.Status, value => value.Row % 2 == 0 ? OrderStatus.Complete : OrderStatus.Pending)
-            .Property(o => o.Total, () => 12.34m))) with { ConnectionString = database.ConnectionString };
+        var model = TestModel.Create(feeder => feeder
+            .UsePropertyValueGenerator((Order o) => o.Status, value => value.Row % 2 == 0 ? OrderStatus.Complete : OrderStatus.Pending)
+            .UsePropertyValueGenerator((Order o) => o.Total, () => 12.34m)) with { ConnectionString = database.ConnectionString };
         var order = model.Named("Order");
         var plan = GenerationPlanner.CreatePlan(model, new(database.Name, [new(order.Id, 10)], []));
 
-        await SqlTableWriter.WriteAsync(model, database.Name, plan, _ => { }, CancellationToken.None);
+        await SqlTableWriter.WriteAsync(model, new(database.Name, [], []), plan, _ => { }, CancellationToken.None);
 
         Assert.Equal(5, await context.Orders.CountAsync(o => o.Status == OrderStatus.Complete));
         Assert.Equal(5, await context.Orders.CountAsync(o => o.Status == OrderStatus.Pending));
@@ -104,7 +104,7 @@ public sealed class SqlBulkWriterTests
         var customer = model.Named("Customer");
         var order = model.Named("Order");
         var relationships = new List<RelationshipRequest> { new(order.Id, "CustomerId", customer.Id, RelationshipKind.Quantity) };
-        await SqlTableWriter.WriteAsync(model, database.Name,
+        await SqlTableWriter.WriteAsync(model, new(database.Name, [], []),
             GenerationPlanner.CreatePlan(model, new(database.Name, [new(customer.Id, 20), new(order.Id, 1)], relationships)), _ => { }, CancellationToken.None);
 
         var coordinator = new RunCoordinator(model);
@@ -134,7 +134,7 @@ public sealed class SqlBulkWriterTests
         var order = model.Named("Order");
         var plan = GenerationPlanner.CreatePlan(model, new(database.Name, [new(customer.Id, 10), new(order.Id, 1)],
             [new(order.Id, "CustomerId", customer.Id, RelationshipKind.Quantity)]));
-        await SqlTableWriter.WriteAsync(model, database.Name, plan, _ => { }, CancellationToken.None);
+        await SqlTableWriter.WriteAsync(model, new(database.Name, [], []), plan, _ => { }, CancellationToken.None);
 
         var progress = new List<DeleteProgress>();
         var request = new RunRequest(database.Name, [new(customer.Id, 0), new(order.Id, 0)], [], Mode: RunMode.Empty);

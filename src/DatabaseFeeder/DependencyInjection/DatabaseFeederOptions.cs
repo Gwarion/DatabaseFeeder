@@ -1,12 +1,12 @@
-using DatabaseFeeder.Configuration;
 using Microsoft.EntityFrameworkCore;
+using System.Linq.Expressions;
 
 namespace DatabaseFeeder.DependencyInjection;
 
 public sealed class DatabaseFeederOptions<TContext> where TContext : DbContext
 {
-    private readonly List<ValueGeneratorRegistration> _generators = [];
-    internal IReadOnlyList<ValueGeneratorRegistration> Generators => _generators;
+    private readonly Dictionary<(Type Entity, string Property), Func<ValueContext, object>> _generators = [];
+    internal IReadOnlyDictionary<(Type Entity, string Property), Func<ValueContext, object>> Generators => _generators;
 
     internal string ConnectionString { get; private set; }
     internal bool ForeignKeyConstraintsEnabled { get; private set; }
@@ -29,12 +29,47 @@ public sealed class DatabaseFeederOptions<TContext> where TContext : DbContext
         return this;
     }
 
-    /// <summary>Sets custom value generators for properties of <typeparamref name="TEntity"/> and of the entities that derive from it.</summary>
-    public DatabaseFeederOptions<TContext> Entity<TEntity>(Action<EntityValueGenerators<TEntity>> configure) where TEntity : class
+    /// <summary>
+    /// Generates the property from the row being generated, for example <c>Property((User u) => u.Email, value => $"user{value.Row}@test.local")</c>.
+    /// Applies to <typeparamref name="TEntity"/> and the entities that derive from it. Primary keys and database-generated columns cannot have one.
+    /// </summary>
+    public DatabaseFeederOptions<TContext> UsePropertyValueGenerator<TEntity, TValue>(Expression<Func<TEntity, TValue>> property, Func<ValueContext, TValue> generator) where TEntity : class
     {
-        ArgumentNullException.ThrowIfNull(configure);
+        ArgumentNullException.ThrowIfNull(generator);
 
-        configure(new EntityValueGenerators<TEntity>(_generators));
+        return AddGenerator(typeof(TEntity), PropertyName(property), context => generator(context));
+    }
+
+    /// <summary>Generates the property with a method that needs no context, for example <c>Property((User u) => u.Email, () => Faker.Internet.Email())</c>.</summary>
+    public DatabaseFeederOptions<TContext> UsePropertyValueGenerator<TEntity, TValue>(Expression<Func<TEntity, TValue>> property, Func<TValue> generator) where TEntity : class
+    {
+        ArgumentNullException.ThrowIfNull(generator);
+
+        return AddGenerator(typeof(TEntity), PropertyName(property), _ => generator());
+    }
+
+    /// <summary>Generates a property by its EF name, for shadow properties that have no CLR member to select.</summary>
+    public DatabaseFeederOptions<TContext> UsePropertyValueGenerator<TEntity>(string propertyName, Func<ValueContext, object> generator) where TEntity : class
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(propertyName);
+        ArgumentNullException.ThrowIfNull(generator);
+
+        return AddGenerator(typeof(TEntity), propertyName, generator);
+    }
+
+    /// <summary>A later generator for the same entity and property replaces the earlier one</summary>
+    private DatabaseFeederOptions<TContext> AddGenerator(Type entity, string propertyName, Func<ValueContext, object> generator)
+    {
+        _generators[(entity, propertyName)] = generator;
         return this;
+    }
+
+    private static string PropertyName<TEntity, TValue>(Expression<Func<TEntity, TValue>> property)
+    {
+        ArgumentNullException.ThrowIfNull(property);
+
+        return property.Body is MemberExpression { Expression: ParameterExpression } member
+            ? member.Member.Name
+            : throw new ArgumentException($"Select a property of {typeof(TEntity).Name} directly, like (User u) => u.Name. '{property}' is not supported.", nameof(property));
     }
 }

@@ -55,17 +55,15 @@ Every column gets a random value by default. To choose the values of a property 
 
 ```csharp
 builder.Services.AddDatabaseFeeder<YourContext>(feeder => feeder
-    .Entity<User>(user => user
-        .Property(u => u.Email, value => $"user{value.Row}@test.local")         // value.Row is the row index in this run
-        .Property(u => u.FirstName, () => FirstNames[Random.Shared.Next(FirstNames.Length)]))
-    .Entity<EntityBase>(entity => entity
-        .Property(e => e.CreatedAt, value => DateTime.UtcNow.AddDays(-value.Random.Next(30)))) // applies to every derived entity
-    .Entity<Order>(order => order
-        .Property("TenantId", _ => KnownTenantId)));                           // shadow property, by name
+    .Property((User u) => u.Email, value => $"user{value.Row}@test.local")                         // value.Row is the row index in this run
+    .Property((User u) => u.FirstName, () => FirstNames[Random.Shared.Next(FirstNames.Length)])
+    .Property((EntityBase e) => e.CreatedAt, () => DateTime.UtcNow.AddDays(-Random.Shared.Next(30))) // applies to every derived entity
+    .Property<Order>("TenantId", _ => KnownTenantId));                                             // shadow property, by name
 ```
 
-- The selector must be a direct property (`u => u.Email`). The generator's return type is the property's type, so a mismatch does not compile.
-- `ValueContext` gives `Row`, `RowCount`, `Random` and `Services` (your app's `IServiceProvider`).
+- The selector must be a direct property with its entity type written out (`(User u) => u.Email`), so the entity is inferred. The generator's return type is the property's type, so a mismatch does not compile.
+- Setting a generator again for the same entity and property replaces the earlier one.
+- `ValueContext` gives `Row`, `RowCount` and `Services` (your app's `IServiceProvider`). Use `Random.Shared` for random values.
 - A generator set on a derived entity wins over one set on its base class.
 - Primary keys and database-generated columns (identity, computed, rowversion) cannot have a generator; the feeder fails at startup if one does.
 - On a foreign key, the generator is used only when the run does not link that foreign key to a parent table; a linked foreign key always points at a generated parent. The UI shows **Custom** instead of **Random GUID** on such a property.

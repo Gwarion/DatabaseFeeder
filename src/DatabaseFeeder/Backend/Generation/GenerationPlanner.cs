@@ -113,5 +113,4 @@ internal static class GenerationPlanner
 
     /// <summary>Generate an array with x Guids</summary>
     private static Guid[] GeneratePrimaryKeys(int count) => [.. Enumerable.Range(0, count).Select(_ => Guid.NewGuid())];
-
 }

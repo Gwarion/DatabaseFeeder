@@ -1,67 +1,75 @@
-using DatabaseFeeder.Configuration;
+using DatabaseFeeder.DependencyInjection;
+using GeneratorKey = (System.Type Entity, string Property);
 
 namespace DatabaseFeeder.Backend.Model;
 
-/// <summary>Attaches the generators configured in AddDatabaseFeeder to the inspected properties, and rejects the ones that cannot apply.</summary>
+/// <summary>Attaches the generators configured in AddDatabaseFeeder to the model's properties, once at startup. Fails if one cannot apply.</summary>
 internal static class ValueGeneratorBinder
 {
-    public static FeederModel Bind(FeederModel model, IReadOnlyList<ValueGeneratorRegistration> generators, IServiceProvider services = null)
+    public static FeederModel Bind(FeederModel model, IReadOnlyDictionary<GeneratorKey, Func<ValueContext, object>> generators, IServiceProvider services = null)
     {
         if (generators.Count == 0)
             return model;
 
-        var matchedGenerators = new HashSet<ValueGeneratorRegistration>();
-        var errors = new List<string>();
+        EnsureEveryGeneratorApplies(model, generators.Keys);
 
-        var entities = model.Entities
-            .Select(entity => entity with { Properties = [.. entity.Properties.Select(property => BindProperty(entity, property))] })
-            .ToArray();
-
-        errors.AddRange(generators.Except(matchedGenerators).Select(generator =>
-            $"{generator.EntityType.Name}.{generator.PropertyName} has a custom generator but is not a mapped column of a table entity."));
-
-        if (errors.Count > 0)
-            throw new InvalidOperationException("DatabaseFeeder value generators are misconfigured:" + Environment.NewLine + string.Join(Environment.NewLine, errors));
-
-        return model with { Entities = entities };
-
-        PropertyMetadata BindProperty(EntityMetadata entity, PropertyMetadata property)
+        return model with
         {
-            var generator = FindGenerator(entity, property);
-
-            if (generator is null)
-                return property;
-
-            matchedGenerators.Add(generator);
-
-            if (property.IsPrimaryKey || property.IsDatabaseGenerated)
+            Entities = [.. model.Entities.Select(entity => entity with
             {
-                var reason = property.IsPrimaryKey ? "the feeder generates primary keys so children can reference them" : "the database generates this column";
-                errors.Add($"{entity.Name}.{property.Name} cannot have a custom generator: {reason}.");
-                return property;
-            }
+                Properties = [.. entity.Properties.Select(property => FindGenerator(entity, property, generators) is { } generator
+                    ? property with { CustomGenerator = (row, rowCount) => generator(new ValueContext(row, rowCount, services)) ?? NullOrThrow(entity, property) }
+                    : property)]
+            })]
+        };
 
-            return property with { CustomGenerator = (row, rowCount) => Generate(generator, property, new ValueContext(row, rowCount, Random.Shared, services)) };
+        object NullOrThrow(EntityMetadata entity, PropertyMetadata property)
+        {
+            if (property.IsNullable)
+                return null;
+
+            throw new InvalidOperationException($"Custom generator for {entity.Name}.{property.Name} returned null  but the column is not nullable");
         }
-
-        /// <summary>A generator set on a derived entity wins over one set on its base class.</summary>
-        ValueGeneratorRegistration FindGenerator(EntityMetadata entity, PropertyMetadata property) => entity.ClrType is null
-            ? null
-            : generators
-                .Where(generator => generator.PropertyName == property.Name && generator.EntityType.IsAssignableFrom(entity.ClrType))
-                .OrderByDescending(generator => InheritanceDepth(generator.EntityType))
-                .FirstOrDefault();
     }
 
-    private static object Generate(ValueGeneratorRegistration generator, PropertyMetadata property, ValueContext context) =>
-        generator.Generate(context)
-        ?? (property.IsNullable ? null : throw new InvalidOperationException($"The custom generator for {generator.EntityType.Name}.{property.Name} returned null, but the column is not nullable."));
-
-    private static int InheritanceDepth(Type type)
+    private static void EnsureEveryGeneratorApplies(FeederModel model, IEnumerable<GeneratorKey> keys)
     {
-        var depth = 0;
-        for (var current = type; current is not null; current = current.BaseType)
-            depth++;
-        return depth;
+        var errors = keys.Select(key => FindProblem(model, key)).OfType<string>().ToArray();
+
+        if (errors.Length > 0)
+            throw new InvalidOperationException("DatabaseFeeder value generators are misconfigured:" + Environment.NewLine + string.Join(Environment.NewLine, errors));
+    }
+
+    /// <summary>Returns why the generator cannot apply to the properties it targets, or null when it can.</summary>
+    private static string FindProblem(FeederModel model, GeneratorKey key)
+    {
+        var targets = model.Entities
+            .Where(entity => entity.ClrType is not null && key.Entity.IsAssignableFrom(entity.ClrType))
+            .SelectMany(entity => entity.Properties)
+            .Where(property => property.Name == key.Property)
+            .ToArray();
+
+        var name = $"{key.Entity.Name}.{key.Property}";
+
+        if (targets.Length == 0)
+            return $"{name} has a custom generator but is not a mapped column of a table entity";
+
+        if (targets.Any(property => property.IsPrimaryKey))
+            return $"{name} cannot set custom generator for Primary Keys";
+
+        if (targets.Any(property => property.IsDatabaseGenerated))
+            return $"{name} cannot set custom generator on SQL Server generated columns";
+
+        return null;
+    }
+
+    /// <summary>Walks up from the entity's class to its base classes, so a generator set on a derived entity wins over one set on its base class.</summary>
+    private static Func<ValueContext, object> FindGenerator(EntityMetadata entity, PropertyMetadata property, IReadOnlyDictionary<GeneratorKey, Func<ValueContext, object>> generators)
+    {
+        for (var type = entity.ClrType; type is not null; type = type.BaseType)
+            if (generators.TryGetValue((type, property.Name), out var generator))
+                return generator;
+
+        return null;
     }
 }
