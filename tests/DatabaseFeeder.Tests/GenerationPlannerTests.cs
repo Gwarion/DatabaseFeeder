@@ -49,6 +49,23 @@ public sealed class GenerationPlannerTests
     }
 
     [Fact]
+    public void ExistingRowsLinkPicksFromTheExistingKeysOnlyWhileTheParentIsUnselected()
+    {
+        var parent = model.Named("Customer");
+        var child = model.Named("Order");
+        Guid[] existing = [Guid.NewGuid(), Guid.NewGuid()];
+        List<RelationshipRequest> relationships = [new(child.Id, "CustomerId", parent.Id, RelationshipKind.Existing)];
+
+        var table = Assert.Single(GenerationPlanner.CreatePlan(model, new("target", [new(child.Id, 50)], relationships),
+            new Dictionary<string, Guid[]> { [parent.Id] = existing }));
+        Assert.Equal(50, table.RowCount);
+        Assert.All(table.ForeignKeys["CustomerId"], key => Assert.Contains(key, existing));
+
+        var bothSelected = GenerationPlanner.CreatePlan(model, new("target", [new(child.Id, 5), new(parent.Id, 2)], relationships));
+        Assert.Empty(bothSelected.Single(plan => plan.Entity.Id == child.Id).ForeignKeys);
+    }
+
+    [Fact]
     public void ChildOnlySelectionUsesItsOwnRowCount()
     {
         var table = Assert.Single(GenerationPlanner.CreatePlan(model, new("target", [new(model.Named("Computer").Id, 17)], TestModel.OwnershipGraph(model))));

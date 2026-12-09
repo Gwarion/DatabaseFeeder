@@ -27,7 +27,7 @@ internal static class SqlTableWriter
 
         using var bulkCopy = new SqlBulkCopy(connection, options, null)
         {
-            DestinationTableName = (table.Entity.Schema, table.Entity.Table).ToQualifiedName(),
+            DestinationTableName = table.Entity.QualifiedName(),
             BatchSize = BatchSize,
             BulkCopyTimeout = 0,
         };

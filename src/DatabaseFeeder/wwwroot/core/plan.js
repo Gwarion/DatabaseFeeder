@@ -2,7 +2,7 @@
  * The plan being edited, with no DOM: selected tables and their row counts, card positions and relationships.
  * Also computes each table's row bounds, picks a new link's default kind, and builds the run request.
  */
-import { RelationshipKind, RunMode, CardLayout, DEFAULT_ROW_COUNT, GUID_TYPE } from './constants.js';
+import { RelationshipKind, RelationshipLabel, RunMode, CardLayout, DEFAULT_ROW_COUNT, GUID_TYPE } from './constants.js';
 
 export function createPlan(model) {
   return {
@@ -30,7 +30,25 @@ export const relationshipOf = (plan, entityId, foreignKey) =>
   plan.relationships.find(edge => edge.entity === entityId && edge.foreignKey === foreignKey);
 export const selectedTables = plan => [...plan.tables].filter(([, table]) => table.selected);
 
-export const isActive = (plan, edge) => plan.tables.get(edge.entity).selected && plan.tables.get(edge.parentEntity).selected;
+export function isActive(plan, edge) {
+  const parentSelected = plan.tables.get(edge.parentEntity).selected;
+  const parentReady = edge.kind === RelationshipKind.Existing ? !parentSelected : parentSelected;
+
+  return plan.tables.get(edge.entity).selected && parentReady;
+}
+/** Why a link is ignored by the run, or undefined when it applies. */
+export function inactiveReason(plan, edge) {
+  if (isActive(plan, edge)) return undefined;
+  if (!plan.tables.get(edge.entity).selected) return 'Inactive: this table is not selected.';
+  if (edge.kind === RelationshipKind.Existing) return 'Inactive: the parent table is selected, so its rows are generated. Unselect it to use its existing rows.';
+  return 'Inactive: select the parent table too. Until then, this column gets a random GUID.';
+}
+
+/** How a link picks its parent row, shared by the relationship list and the graph tooltip. */
+export const relationshipDetail = edge => edge.kind === RelationshipKind.Quantity
+  ? `Generated parent · ${edge.minChildren}–${edge.maxChildren} children per row`
+  : RelationshipLabel[edge.kind];
+
 const activeRelationships = plan => plan.relationships.filter(edge => isActive(plan, edge));
 export const quantityParent = (plan, id) =>
   activeRelationships(plan).find(edge => edge.entity === id && edge.kind === RelationshipKind.Quantity);

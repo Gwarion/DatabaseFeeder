@@ -64,7 +64,11 @@ internal sealed class RunCoordinator(FeederModel model)
 
     private async Task FeedAsync(RunRequest request, CancellationToken token)
     {
-        var plan = GenerationPlanner.CreatePlan(model, request);
+        var existingKeys = request.ExistingParentLinks.Any()
+            ? await SqlExistingKeyReader.ReadAsync(model, request, token)
+            : null;
+
+        var plan = GenerationPlanner.CreatePlan(model, request, existingKeys);
 
         if (model.EnforceForeignKeys)
             GenerationPlanner.EnsureForeignKeysAreLinked(plan);

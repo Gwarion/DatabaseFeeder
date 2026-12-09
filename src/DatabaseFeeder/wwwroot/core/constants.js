@@ -2,12 +2,13 @@
  * Shared constants: the enum values the API uses, API paths, defaults, graph card layout and zoom limits.
  * Link hues start at LinkHue.Start and are spread around the colour wheel by the golden angle.
  */
-export const RelationshipKind = { Quantity: 'quantity', Ancestor: 'ancestor', Random: 'random' };
+export const RelationshipKind = { Quantity: 'quantity', Ancestor: 'ancestor', Random: 'random', Existing: 'existing' };
 
 export const RelationshipLabel = {
-  [RelationshipKind.Quantity]: 'Children per parent',
-  [RelationshipKind.Ancestor]: 'Ancestor reference',
-  [RelationshipKind.Random]: 'Random generated parent'
+  [RelationshipKind.Quantity]: 'Generated parent · children per row',
+  [RelationshipKind.Ancestor]: 'Generated parent · same ancestor',
+  [RelationshipKind.Random]: 'Generated parent · random row',
+  [RelationshipKind.Existing]: 'Existing parent · random row'
 };
 
 export const RunStatus = { Queued: 'queued', Running: 'running', Completed: 'completed', Cancelled: 'cancelled', Failed: 'failed' };

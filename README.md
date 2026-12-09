@@ -73,19 +73,20 @@ builder.Services.AddDatabaseFeeder<YourContext>(feeder => feeder
 
 1. Select an accessible writable database.
 2. Select the tables to populate. All model tables remain available, including unmapped tables.
-3. Draw a connection from a child's GUID property to a parent's GUID key, or use the relationship editor.
+3. Drag a child's GUID column onto a parent's primary key in the graph (or the other way round) to link them.
 4. Pick the kind of each relationship:
-   - **Children per parent** (`quantity`): child rows are generated per parent row, between a minimum and a maximum. One per child table; it drives the child's row count.
-   - **Ancestor reference** (`ancestor`): follows the quantity chain (Computer.UserId uses its Account's User).
-   - **Random generated parent** (`random`): picks any row generated in the same run for an independent table (OrderLine.ProductId picks a Product).
+   - **Generated parent · children per row** (`quantity`): child rows are generated per parent row, between a minimum and a maximum. One per child table; it drives the child's row count.
+   - **Generated parent · same ancestor** (`ancestor`): follows the quantity chain (Computer.UserId uses its Account's User).
+   - **Generated parent · random row** (`random`): picks any row generated in the same run for an independent table (OrderLine.ProductId picks a Product).
+   - **Existing parent · random row** (`existing`): picks any row already in the parent table, which must not be selected for the run (feed `Orders` alone against your real `Customers`). The parent's keys are read once when the run starts (about 16 bytes per row); the run fails if the parent table is empty.
 5. Set row counts on root tables.
 6. **Save graph** once; it reloads on every start. **Export graph** and **Import graph** move a graph between machines.
 7. **Generate** and monitor the run. Cancellation retains completed inserts. Check **Empty tables first** to delete the selected tables' rows before inserting.
 8. **Empty tables** deletes every row of the selected tables without generating anything. It asks for a second click.
 
-While tables are emptied, the progress ring shows rows deleted out of the rows the tables held when the delete started (read from `sys.partitions`), then switches to rows inserted. Tables are emptied children first, following the EF foreign keys between the selected tables (a cycle is broken on its nullable side), in batches of 50,000 rows. A self-referencing table (`Users.ManagerId`) is emptied in one statement, so its progress moves in one step. A table referenced by an unselected table can only be emptied if no remaining row is referenced.
+While tables are emptied, the progress ring shows rows deleted out of the rows the tables held when the delete started (read from `sys.partitions`), then switches to rows inserted. Tables are emptied in batches of 50,000 rows, in the order they are selected. The delete always ignores foreign keys, even with `EnableForeignKeyConstraints()` (which only applies to the insert): the constraints pointing at the emptied tables are turned off (`NOCHECK`) for the delete and turned back on without checking the rows left behind, so they stay not trusted. Rows of unselected tables that pointed at deleted rows (`Departments.HeadUserId` → `Users`) are kept as they are, and `ON DELETE CASCADE` does not run. This needs `ALTER` permission on the referencing tables.
 
-Only relationships whose two tables are selected participate in a run. With its parent unselected, a selected table uses its own row count and receives random GUID references. Existing parent rows are never queried. Ranges are inclusive, can include zero, and apply independently per parent; the UI previews bounds and the backend computes the exact run total.
+Only relationships whose two tables are selected participate in a run, except **Existing parent · random row**, which applies only while its parent is unselected. With its parent unselected and no such link, a selected table uses its own row count and receives random GUID references. Ranges are inclusive, can include zero, and apply independently per parent; the UI previews bounds and the backend computes the exact run total.
 
 All writable columns are randomized unless a custom generator is configured. GUID keys are generated client-side; identity/computed columns remain database-generated. EF column mappings, inherited columns, enum values, and provider conversions are respected.
 
@@ -97,7 +98,7 @@ Every key is generated with `Guid.NewGuid()` when a run starts, and every foreig
 
 Bulk writes use table locks and 5,000-row batches without EF tracking. The feeder trusts the drawn graph and the database schema; a mismatch surfaces as the SQL Server or planning error in the run status. There is no retry or overall transaction: completed batches remain, and a failed/cancelled active batch may be partially written. Only the latest run is kept, in memory, for the UI to poll; one run at a time.
 
-Supported scope: one GUID primary key and one physical table per entity, acyclic relationships, one quantity-controlling parent per child, ancestor references along that quantity chain, and random references to independent generated tables. Mapped inheritance, owned graphs and table splitting are outside this scope.
+Supported scope: one GUID primary key and one physical table per entity, acyclic relationships, one quantity-controlling parent per child, ancestor references along that quantity chain, random references to independent generated tables, and references to rows already in an unselected parent table. Mapped inheritance, owned graphs and table splitting are outside this scope.
 
 ## Verify
 

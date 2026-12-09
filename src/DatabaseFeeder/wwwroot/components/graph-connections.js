@@ -2,8 +2,8 @@
  * Draws the relationship lines between GUID rows, in unzoomed canvas units so they stay right at any zoom.
  * A line leaves each row from the side facing the other; rows above each other loop out on the right.
  */
-import { RelationshipKind, RelationshipLabel, CardLayout } from '../core/constants.js';
-import { findEntity, isActive, isGuid } from '../core/plan.js';
+import { RelationshipKind, CardLayout } from '../core/constants.js';
+import { findEntity, isActive, isGuid, relationshipDetail } from '../core/plan.js';
 
 const svgNamespace = 'http://www.w3.org/2000/svg';
 const activatesOnKey = event => event.key === 'Enter' || event.key === ' ';
@@ -80,9 +80,8 @@ function createConnection(edge, parent, d, active, focused, onSelect) {
     onSelect(edge);
   });
 
-  const detail = quantity ? `${edge.minChildren}–${edge.maxChildren} per parent` : RelationshipLabel[edge.kind];
   const title = svgElement('title');
-  title.textContent = `${edge.foreignKey} → ${parent.table} · ${detail}${active ? '' : ' · inactive'}`;
+  title.textContent = `${edge.foreignKey} → ${parent.table} · ${relationshipDetail(edge)}${active ? '' : ' · inactive'}`;
   path.append(title);
 
   return path;

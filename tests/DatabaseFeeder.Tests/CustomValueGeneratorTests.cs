@@ -96,28 +96,4 @@ public sealed class CustomValueGeneratorTests
 
         Assert.Contains("Customer.Name", Assert.Throws<InvalidOperationException>(() => TestModel.GenerateValue(table, "Name", 0)).Message);
     }
-
-    [Fact]
-    public void TablesAreEmptiedChildrenFirstFromTheEfForeignKeysWhateverTheSelectionOrder()
-    {
-        var model = TestModel.Create();
-        var order = DeletionOrder.For([model.Named("Customer"), model.Named("Product"), model.Named("Order")])
-            .Select(step => step.Name)
-            .ToList();
-
-        Assert.Equal(3, order.Count);
-        Assert.True(order.IndexOf("Orders") < order.IndexOf("Customers"));
-    }
-
-    [Fact]
-    public void ReferenceCycleIsBrokenOnItsNullableSide()
-    {
-        var departments = new EntityMetadata("Department", "Department", "dbo", "Departments", []) { Parents = [new("User", IsRequired: false)] };
-        var users = new EntityMetadata("User", "User", "dbo", "Users", []) { Parents = [new("Department", IsRequired: true)], IsSelfReferencing = true };
-
-        var order = DeletionOrder.For([departments, users]);
-
-        Assert.Equal(["Users", "Departments"], order.Select(step => step.Name));
-        Assert.True(order[0].IsSelfReferencing);
-    }
 }

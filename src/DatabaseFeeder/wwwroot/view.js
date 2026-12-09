@@ -57,7 +57,6 @@ function renderEditor() {
   renderTableEditor(byId('configuration'), state.plan, state.active, state.edge, {
     onChange: updateSummary,
     onEdge: actions.selectEdge,
-    onConnect: actions.connectForeignKey,
     onRemove: actions.removeRelationship,
     onKind: actions.changeKind
   });

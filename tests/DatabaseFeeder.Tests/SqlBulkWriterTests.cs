@@ -75,6 +75,38 @@ public sealed class SqlBulkWriterTests
     }
 
     [SqlServerFact]
+    public async Task ExistingRowsLinkReferencesRowsAlreadyInTheUnselectedParent()
+    {
+        await using var database = new SqlTestDatabase();
+        await database.InitializeAsync();
+        var context = database.Context;
+        var model = FeederModel.FromContext(context, database.ConnectionString) with { EnforceForeignKeys = true };
+        var customer = model.Named("Customer");
+        var order = model.Named("Order");
+        List<RelationshipRequest> relationships = [new(order.Id, "CustomerId", customer.Id, RelationshipKind.Existing)];
+
+        var emptyParent = await RunAsync(model, new(database.Name, [new(order.Id, 5)], relationships));
+        Assert.Equal(RunStatus.Failed, emptyParent.Status);
+        Assert.Contains("Customers has no rows to reference", emptyParent.Error);
+
+        Assert.Equal(RunStatus.Completed, (await RunAsync(model, new(database.Name, [new(customer.Id, 3)], []))).Status);
+        Assert.Equal(RunStatus.Completed, (await RunAsync(model, new(database.Name, [new(order.Id, 40)], relationships))).Status);
+
+        Assert.Equal(40, await context.Orders.CountAsync());
+        Assert.Equal(40, await context.Orders.Join(context.Customers, o => o.CustomerId, c => c.Guid, (o, c) => o.Guid).CountAsync());
+        Assert.Equal(3, await context.Customers.CountAsync());
+    }
+
+    private static async Task<RunProgress> RunAsync(FeederModel model, RunRequest request)
+    {
+        var coordinator = new RunCoordinator(model);
+        coordinator.Start(request);
+        while (!coordinator.Current.IsFinished)
+            await Task.Delay(50);
+        return coordinator.Current;
+    }
+
+    [SqlServerFact]
     public async Task CustomGeneratorsAreWrittenThroughValueConvertersAndOtherColumnsStayRandom()
     {
         await using var database = new SqlTestDatabase();
@@ -124,7 +156,48 @@ public sealed class SqlBulkWriterTests
     }
 
     [SqlServerFact]
-    public async Task DeleteAllRowsEmptiesChildrenBeforeTheirEnforcedParents()
+    public async Task EmptyingAParentIgnoresTheUnselectedTablesThatStillReferenceIt()
+    {
+        await using var database = new SqlTestDatabase();
+        await database.InitializeAsync();
+        var context = database.Context;
+        var model = FeederModel.FromContext(context, database.ConnectionString) with { EnforceForeignKeys = true };
+        var customer = model.Named("Customer");
+        var order = model.Named("Order");
+        Assert.Equal(RunStatus.Completed, (await RunAsync(model, new(database.Name, [new(customer.Id, 2), new(order.Id, 1)],
+            [new(order.Id, "CustomerId", customer.Id, RelationshipKind.Quantity)]))).Status);
+
+        var emptied = await RunAsync(model, new(database.Name, [new(customer.Id, 1)], [], Mode: RunMode.Empty));
+
+        Assert.Equal(RunStatus.Completed, emptied.Status);
+        Assert.Equal(0, await context.Customers.CountAsync());
+        Assert.Equal(6, await context.Orders.CountAsync());
+        Assert.Equal(0, await context.Database.SqlQueryRaw<int>("SELECT COUNT(*) AS Value FROM sys.foreign_keys WHERE is_disabled = 1").SingleAsync());
+    }
+
+    [SqlServerFact]
+    public async Task ReferenceCycleIsEmptiedWhateverTheOrder()
+    {
+        await using var database = new SqlTestDatabase();
+        await database.InitializeAsync();
+        var context = database.Context;
+        var model = FeederModel.FromContext(context, database.ConnectionString) with { EnforceForeignKeys = true };
+        var customer = model.Named("Customer");
+        var order = model.Named("Order");
+        Assert.Equal(RunStatus.Completed, (await RunAsync(model, new(database.Name, [new(customer.Id, 4), new(order.Id, 1)],
+            [new(order.Id, "CustomerId", customer.Id, RelationshipKind.Quantity)]))).Status);
+        await context.Database.ExecuteSqlRawAsync("UPDATE sample.Customers SET FavoriteOrderId = (SELECT TOP 1 Guid FROM sample.Orders o WHERE o.CustomerId = Customers.Guid)");
+        Assert.Equal(4, await context.Customers.CountAsync(c => c.FavoriteOrderId != null));
+
+        var emptied = await RunAsync(model, new(database.Name, [new(customer.Id, 1), new(order.Id, 1)], [], Mode: RunMode.Empty));
+
+        Assert.Equal(RunStatus.Completed, emptied.Status);
+        Assert.Equal(0, await context.Orders.CountAsync());
+        Assert.Equal(0, await context.Customers.CountAsync());
+    }
+
+    [SqlServerFact]
+    public async Task DeleteAllRowsEmptiesTheSelectedTablesInRequestOrderAndReportsProgress()
     {
         await using var database = new SqlTestDatabase();
         await database.InitializeAsync();
@@ -142,7 +215,7 @@ public sealed class SqlBulkWriterTests
 
         Assert.Equal(0, await context.Customers.CountAsync());
         Assert.Equal(0, await context.Orders.CountAsync());
-        Assert.Equal(["Orders", "Orders", "Customers", "Customers"], progress.Select(step => step.Table));
+        Assert.Equal(["Customers", "Customers", "Orders", "Orders"], progress.Select(step => step.Table));
         Assert.Equal(40, progress[^1].RowsDeleted);
         Assert.All(progress, step => Assert.Equal(40, step.RowsToDelete));
     }

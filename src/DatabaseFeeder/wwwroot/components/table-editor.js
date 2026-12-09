@@ -1,10 +1,9 @@
 /**
- * The panel for the open table: root row count, its relationships (coloured like their GUIDs on the graph),
- * the selected relationship's editor, and a form to link a new foreign key.
+ * The panel for the open table: root row count, its relationships (coloured like their GUIDs on the graph)
+ * and the selected relationship's editor. Relationships are created by dragging GUIDs on the graph.
  */
-import { RelationshipLabel } from '../core/constants.js';
-import { element, field, option, integerInput, formatBounds } from './controls.js';
-import { guidProperties, quantityParent, rowBounds, findEntity, isActive, isWritableForeignKey, isGuid } from '../core/plan.js';
+import { element, field, integerInput, formatBounds } from './controls.js';
+import { guidProperties, quantityParent, rowBounds, findEntity, isActive, isWritableForeignKey, relationshipDetail } from '../core/plan.js';
 import { linkHues, paintLink } from './link-colors.js';
 import { renderRelationshipEditor } from './relationship-editor.js';
 
@@ -29,9 +28,12 @@ export function renderTableEditor(container, plan, active, edge, callbacks) {
 
   if (edge && edges.includes(edge)) renderRelationshipEditor(container, plan, edge, callbacks);
 
-  const writable = guidProperties(entity).filter(isWritableForeignKey);
-  if (writable.length) renderNewRelationship(container, plan, entity, writable, callbacks.onConnect);
-  else container.append(element('p', 'No writable GUID references.', 'muted'));
+  if (!edges.length) {
+    const hint = guidProperties(entity).some(isWritableForeignKey)
+      ? 'Drag a GUID column onto a parent\'s primary key in the graph to link it.'
+      : 'This table has no GUID column to link.';
+    container.append(element('p', hint, 'muted'));
+  }
 
   updateTablePreview(plan, active);
 }
@@ -58,7 +60,7 @@ function renderRelationshipList(plan, edges, selected, onEdge) {
   const list = element('div', undefined, 'relationship-list');
 
   for (const relationship of edges) {
-    const parentEntity = findEntity(plan, relationship.parentEntity);
+    const parentTable = findEntity(plan, relationship.parentEntity).table;
     const state = isActive(plan, relationship) ? '' : ' · inactive';
 
     const button = element('button', undefined, `relationship-item secondary${selected === relationship ? ' active' : ''}`);
@@ -66,43 +68,14 @@ function renderRelationshipList(plan, edges, selected, onEdge) {
     paintLink(button, hues.get(relationship.parentEntity));
 
     button.append(
-      element('span', `${relationship.foreignKey} → ${parentEntity.table}`),
-      element('small', `${RelationshipLabel[relationship.kind]}${state}`));
+      element('span', `${relationship.foreignKey} → ${parentTable}`),
+      element('small', `${relationshipDetail(relationship)}${state}`));
     button.addEventListener('click', () => onEdge(relationship));
 
     list.append(button);
   }
 
   return list;
-}
-
-function renderNewRelationship(container, plan, entity, properties, onConnect) {
-  const foreignKey = element('select');
-  foreignKey.id = 'foreign-key';
-  foreignKey.append(...properties.map(property => option(property.name, property.name)));
-
-  const hasGuidKey = candidate => candidate.properties.some(property => property.primaryKey && isGuid(property));
-  const candidates = plan.entities
-    .filter(candidate => candidate.id !== entity.id && hasGuidKey(candidate))
-    .sort((a, b) => a.table.localeCompare(b.table));
-
-  const parent = element('select');
-  parent.id = 'parent-entity';
-  parent.replaceChildren(
-    option('Choose parent', ''),
-    ...candidates.map(candidate => option(`${candidate.schema}.${candidate.table}`, candidate.id)));
-
-  const add = element('button', 'Connect', 'secondary');
-  add.type = 'submit';
-
-  const form = element('form', undefined, 'connection-form');
-  form.append(field('GUID property', foreignKey), field('Parent table', parent), add);
-  form.addEventListener('submit', event => {
-    event.preventDefault();
-    if (parent.value) onConnect(entity.id, foreignKey.value, parent.value);
-  });
-
-  container.append(form);
 }
 
 export function updateTablePreview(plan, active) {

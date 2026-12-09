@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createPlan, rowBounds, buildRequest, defaultKind } from '../../src/DatabaseFeeder/wwwroot/core/plan.js';
+import { createPlan, rowBounds, buildRequest, defaultKind, isActive } from '../../src/DatabaseFeeder/wwwroot/core/plan.js';
 import { toGraphFile, fromGraphFile } from '../../src/DatabaseFeeder/wwwroot/core/graph-file.js';
 import { RelationshipKind, RunMode } from '../../src/DatabaseFeeder/wwwroot/core/constants.js';
 
@@ -66,4 +66,16 @@ test('new connections default to quantity, then ancestor, then random', () => {
   assert.equal(defaultKind(plan, 'Product', 'User'), RelationshipKind.Quantity);
   assert.equal(defaultKind(plan, 'Computer', 'User'), RelationshipKind.Ancestor);
   assert.equal(defaultKind(plan, 'Computer', 'Product'), RelationshipKind.Random);
+});
+
+test('existing-rows links apply only while the parent table is unselected', () => {
+  const plan = createPlan({ entities: [{ id: 'Order', properties: [] }, { id: 'Customer', properties: [] }] });
+  const edge = { entity: 'Order', foreignKey: 'CustomerId', parentEntity: 'Customer', kind: RelationshipKind.Existing };
+
+  plan.tables.get('Order').selected = true;
+  assert.equal(isActive(plan, edge), true);
+
+  plan.tables.get('Customer').selected = true;
+  assert.equal(isActive(plan, edge), false);
+  assert.equal(isActive(plan, { ...edge, kind: RelationshipKind.Random }), true);
 });

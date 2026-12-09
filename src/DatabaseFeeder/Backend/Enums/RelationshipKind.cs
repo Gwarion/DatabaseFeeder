@@ -10,5 +10,8 @@ internal enum RelationshipKind
     Ancestor,
 
     /// <summary>Points to any row generated for an independent parent in the same run</summary>
-    Random
+    Random,
+
+    /// <summary>Points to any row already in the parent table. Only applies when the parent table is not selected for the run</summary>
+    Existing
 }
