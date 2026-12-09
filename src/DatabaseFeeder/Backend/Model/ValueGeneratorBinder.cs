@@ -3,35 +3,59 @@ using GeneratorKey = (System.Type Entity, string Property);
 
 namespace DatabaseFeeder.Backend.Model;
 
-/// <summary>Attaches the generators configured in AddDatabaseFeeder to the model's properties, once at startup. Fails if one cannot apply.</summary>
 internal static class ValueGeneratorBinder
 {
-    public static FeederModel Bind(FeederModel model, IReadOnlyDictionary<GeneratorKey, Func<ValueContext, object>> generators, IServiceProvider services = null)
+    /// <summary>Validates the generators, then returns the model with each property's generator attached</summary>
+    public static FeederModel Bind(FeederModel model, IReadOnlyDictionary<GeneratorKey, Func<ValueContext, object>> generators)
     {
         if (generators.Count == 0)
             return model;
 
         EnsureEveryGeneratorApplies(model, generators.Keys);
 
-        return model with
+        // rebuild every entity with its properties, attaching the custom generator if any was provided
+        var entities = new List<EntityMetadata>();
+
+        foreach (var entity in model.Entities)
         {
-            Entities = [.. model.Entities.Select(entity => entity with
+            var properties = new List<PropertyMetadata>();
+
+            foreach (var property in entity.Properties)
             {
-                Properties = [.. entity.Properties.Select(property => FindGenerator(entity, property, generators) is { } generator
-                    ? property with { CustomGenerator = (row, rowCount) => generator(new ValueContext(row, rowCount, services)) ?? NullOrThrow(entity, property) }
-                    : property)]
-            })]
-        };
+                var generator = FindGenerator(entity, property, generators);
 
-        object NullOrThrow(EntityMetadata entity, PropertyMetadata property)
-        {
-            if (property.IsNullable)
-                return null;
+                // no custom generator : keep the property as is, the default random value applies
+                if (generator is null)
+                {
+                    properties.Add(property);
+                    continue;
+                }
 
-            throw new InvalidOperationException($"Custom generator for {entity.Name}.{property.Name} returned null  but the column is not nullable");
+                properties.Add(property with { CustomGenerator = CreateCustomGenerator(entity, property, generator) });
+            }
+
+            entities.Add(entity with { Properties = properties });
         }
+
+        return model with { Entities = entities };
     }
 
+    /// <summary>Wraps the user's generator : gives it the row context and checks a null result against the column</summary>
+    private static CustomValueGenerator CreateCustomGenerator(EntityMetadata entity, PropertyMetadata property, Func<ValueContext, object> generator)
+    {
+        return (row, rowCount) =>
+        {
+            var value = generator(new ValueContext(row, rowCount));
+
+            // null from a generator is only allowed on nullable columns
+            if (value is null && !property.IsNullable)
+                throw new InvalidOperationException($"Custom generator for {entity.Name}.{property.Name} returned null  but the column is not nullable");
+
+            return value;
+        };
+    }
+
+    /// <summary>Throws once with every misconfigured generator listed</summary>
     private static void EnsureEveryGeneratorApplies(FeederModel model, IEnumerable<GeneratorKey> keys)
     {
         var errors = keys.Select(key => FindProblem(model, key)).OfType<string>().ToArray();
@@ -40,9 +64,10 @@ internal static class ValueGeneratorBinder
             throw new InvalidOperationException("DatabaseFeeder value generators are misconfigured:" + Environment.NewLine + string.Join(Environment.NewLine, errors));
     }
 
-    /// <summary>Returns why the generator cannot apply to the properties it targets, or null when it can.</summary>
+    /// <summary>Returns why the generator cannot apply to the properties it targets, or null when it can</summary>
     private static string FindProblem(FeederModel model, GeneratorKey key)
     {
+        // properties the generator targets : same name on its entity type or any derived entity
         var targets = model.Entities
             .Where(entity => entity.ClrType is not null && key.Entity.IsAssignableFrom(entity.ClrType))
             .SelectMany(entity => entity.Properties)
@@ -63,7 +88,7 @@ internal static class ValueGeneratorBinder
         return null;
     }
 
-    /// <summary>Walks up from the entity's class to its base classes, so a generator set on a derived entity wins over one set on its base class.</summary>
+    /// <summary>Walks up from the entity's class to its base classes, so a generator set on a derived entity wins over one set on its base class</summary>
     private static Func<ValueContext, object> FindGenerator(EntityMetadata entity, PropertyMetadata property, IReadOnlyDictionary<GeneratorKey, Func<ValueContext, object>> generators)
     {
         for (var type = entity.ClrType; type is not null; type = type.BaseType)

@@ -15,7 +15,7 @@ public static class IServiceCollectionExtension
     public const string DefaultPath = "/database-feeder";
 
     /// <summary>
-    /// Registers the feeder for <typeparamref name="TContext"/>, which the host app registers as usual
+    /// Registers the feeder for TContext, which the host app registers as usual
     /// The connection string defaults to the one the context is configured with
     /// </summary>
     public static IServiceCollection AddDatabaseFeeder<TContext>(this IServiceCollection services, string connectionString = null)
@@ -23,7 +23,7 @@ public static class IServiceCollectionExtension
         services.AddDatabaseFeeder<TContext>(options => options.UseConnectionString(connectionString));
 
     /// <summary>
-    /// Registers the feeder for <typeparamref name="TContext"/> with custom value generators and other options
+    /// Registers the feeder for TContext with custom value generators and other options
     /// The EF model is read and the generators are checked once at startup
     /// </summary>
     public static IServiceCollection AddDatabaseFeeder<TContext>(this IServiceCollection services, Action<DatabaseFeederOptions<TContext>> configure)
@@ -39,7 +39,7 @@ public static class IServiceCollectionExtension
             using var scope = provider.CreateScope();
             var context = scope.ServiceProvider.GetRequiredService<TContext>();
 
-            return ValueGeneratorBinder.Bind(FeederModel.FromContext(context, options.ConnectionString), options.Generators, provider) with
+            return ValueGeneratorBinder.Bind(FeederModel.FromContext(context, options.ConnectionString), options.Generators) with
             {
                 EnforceForeignKeys = options.ForeignKeyConstraintsEnabled
             };
@@ -52,7 +52,7 @@ public static class IServiceCollectionExtension
         return services;
     }
 
-    /// <summary>Serves the UI at <paramref name="path"/> and its API at <paramref name="path"/>/api</summary>
+    /// <summary>Serves the UI at path and its API at path/api</summary>
     public static RouteGroupBuilder MapDatabaseFeeder(this IEndpointRouteBuilder endpoints, string path = DefaultPath)
     {
         var feeder = endpoints.MapGroup(path);
@@ -65,7 +65,7 @@ public static class IServiceCollectionExtension
 
     /// <summary>
     /// Reads the EF model when the app starts
-    /// - The first request is fast
+    /// - Forces IL compilation
     /// - Misconfigured generator fails at startup
     /// </summary>
     private sealed class FeederModelPreloader(IServiceProvider services) : IHostedService

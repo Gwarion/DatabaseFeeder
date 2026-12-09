@@ -5,16 +5,16 @@ using Microsoft.Data.SqlClient;
 namespace DatabaseFeeder.Backend.Execution;
 
 /// <summary>
-/// Empties tables in batches and reports progress after every batch.
-/// Foreign keys pointing at the emptied tables are turned off during the delete, so the order does not matter,
-/// then turned back on without checking the rows left behind (like the insert): rows of other tables may still point at deleted rows.
+/// Empties tables in 3 steps
+/// 1. Disable foreign key
+/// 2. Delete all rows in 50k batches
+/// 3. Re-enable foreign key
 /// </summary>
 internal static class SqlTableCleaner
 {
     private const int BatchSize = 50_000;
 
-    /// <summary>Empties the tables of the request in its database.</summary>
-    public static async Task DeleteAllRowsAsync(FeederModel model, RunRequest request, Action<DeleteProgress> onProgress, CancellationToken cancellationToken)
+    public static async Task ExecuteDeleteAsync(FeederModel model, RunRequest request, Action<DeleteProgress> onProgress, CancellationToken cancellationToken)
     {
         // Entities sharing one table (inheritance) are emptied once
         var tables = request.Tables
@@ -22,13 +22,12 @@ internal static class SqlTableCleaner
             .DistinctBy(entity => entity.QualifiedName())
             .ToArray();
 
-        await using var connection = new SqlConnection(model.GetDatabaseConnectionString(request.Database));
-        await connection.OpenAsync(cancellationToken);
+        await using var connection = await model.OpenConnectionAsync(request.Database, cancellationToken);
 
         var disabledForeignKeys = await DisableForeignKeysAsync(connection, tables, cancellationToken);
 
         try { await DeleteTablesAsync(connection, tables, onProgress, cancellationToken); }
-        finally { await EnableForeignKeysAsync(connection, disabledForeignKeys); }
+        finally { await EnableForeignKeysAsync(connection, disabledForeignKeys); } 
     }
 
     private static async Task DeleteTablesAsync(SqlConnection connection, EntityMetadata[] tables, Action<DeleteProgress> onProgress, CancellationToken cancellationToken)
@@ -61,7 +60,6 @@ internal static class SqlTableCleaner
         }
     }
 
-    /// <summary>Turns off the enabled foreign keys that point at the tables, and returns them to be turned back on.</summary>
     private static async Task<IReadOnlyList<ForeignKeyConstraint>> DisableForeignKeysAsync(SqlConnection connection, EntityMetadata[] tables, CancellationToken cancellationToken)
     {
         var sql = """
@@ -72,6 +70,7 @@ internal static class SqlTableCleaner
 
         var foreignKeys = new HashSet<ForeignKeyConstraint>();
 
+        //fetch all foreign key constraint for all tables
         foreach (var table in tables)
         {
             await using var command = new SqlCommand(sql, connection);
@@ -82,8 +81,14 @@ internal static class SqlTableCleaner
                 foreignKeys.Add(new(reader.GetString(0), reader.GetString(1)));
         }
 
+        // disable them all
         foreach (var foreignKey in foreignKeys)
-            await ExecuteAsync(connection, $"ALTER TABLE {foreignKey.Table} NOCHECK CONSTRAINT {foreignKey.Name};", cancellationToken);
+        {
+            sql = $"ALTER TABLE {foreignKey.Table} NOCHECK CONSTRAINT {foreignKey.Name};";
+
+            await using var command = new SqlCommand(sql, connection) { CommandTimeout = 0 };
+            await command.ExecuteNonQueryAsync(cancellationToken);
+        }
 
         return [.. foreignKeys];
     }
@@ -91,9 +96,15 @@ internal static class SqlTableCleaner
     private static async Task EnableForeignKeysAsync(SqlConnection connection, IReadOnlyList<ForeignKeyConstraint> foreignKeys)
     {
         foreach (var foreignKey in foreignKeys)
-            await ExecuteAsync(connection, $"ALTER TABLE {foreignKey.Table} WITH NOCHECK CHECK CONSTRAINT {foreignKey.Name};", CancellationToken.None);
+        {
+            var sql = $"ALTER TABLE {foreignKey.Table} WITH NOCHECK CHECK CONSTRAINT {foreignKey.Name};";
+
+            await using var command = new SqlCommand(sql, connection) { CommandTimeout = 0 };
+            await command.ExecuteNonQueryAsync();
+        }
     }
 
+    /// <summary>Count row for delete progress report</summary>
     private static async Task<long> CountRowsAsync(SqlConnection connection, string qualifiedName, CancellationToken cancellationToken)
     {
         var sql = """
@@ -107,6 +118,7 @@ internal static class SqlTableCleaner
         return Convert.ToInt64(await command.ExecuteScalarAsync(cancellationToken));
     }
 
+    /// <summary>Deletes rows in batch, returns how many were actually deleted</summary>
     private static async Task<int> DeleteBatchAsync(SqlConnection connection, string qualifiedName, CancellationToken cancellationToken)
     {
         var sql = $"""
@@ -119,12 +131,6 @@ internal static class SqlTableCleaner
         command.Parameters.AddWithValue("@batchSize", BatchSize);
 
         return Convert.ToInt32(await command.ExecuteScalarAsync(cancellationToken));
-    }
-
-    private static async Task ExecuteAsync(SqlConnection connection, string sql, CancellationToken cancellationToken)
-    {
-        await using var command = new SqlCommand(sql, connection) { CommandTimeout = 0 };
-        await command.ExecuteNonQueryAsync(cancellationToken);
     }
 }
 

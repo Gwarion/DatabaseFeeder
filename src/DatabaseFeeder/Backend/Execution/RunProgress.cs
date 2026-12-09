@@ -2,6 +2,7 @@ using DatabaseFeeder.Backend.Enums;
 
 namespace DatabaseFeeder.Backend.Execution;
 
+///<summary>Used to snapshot the current progress and returns it to the UI for the loader</summary>
 internal sealed record RunProgress(RunMode Mode)
 {
     public RunStatus Status { get; init; } = RunStatus.Queued;

@@ -11,7 +11,7 @@ internal sealed record RunRequest(
 {
     public bool Selects(string entity) => Tables.Any(table => table.Entity == entity);
 
-    /// <summary>The applicable relationships whose parent rows are read from the database instead of generated.</summary>
+    /// <summary>The applicable relationships whose parent rows are read from the database instead of generated</summary>
     public IEnumerable<RelationshipRequest> ExistingParentLinks => Relationships
         .Where(relationship => relationship.Kind == RelationshipKind.Existing && relationship.AppliesTo(this));
 }

@@ -5,17 +5,15 @@ using DatabaseFeeder.Backend.Model;
 
 namespace DatabaseFeeder.Backend.Execution;
 
-///<summary>Runs one generation or emptying at a time in the background and keeps its progress for the UI to poll.</summary>
+///<summary>Service that handles the run and can be polled for progress</summary>
 internal sealed class RunCoordinator(FeederModel model)
 {
     private readonly Lock _startLock = new();
+    private CancellationTokenSource _cancellationToken = new();
 
     private RunProgress _progress;
     public RunProgress Current => _progress;
 
-    private CancellationTokenSource _cancellationToken = new();
-
-    /// <summary>Starts the run in the background, or returns null when the previous run is still going (a double click or a second tab).</summary>
     public RunProgress Start(RunRequest request)
     {
         lock (_startLock)
@@ -43,8 +41,6 @@ internal sealed class RunCoordinator(FeederModel model)
         return _progress;
     }
 
-    public void Cancel() => _cancellationToken.Cancel();
-
     private async Task RunAsync(Func<Task> work, CancellationToken token)
     {
         try
@@ -60,10 +56,12 @@ internal sealed class RunCoordinator(FeederModel model)
     }
 
     private Task EmptyAsync(RunRequest request, CancellationToken token)
-        => SqlTableCleaner.DeleteAllRowsAsync(model, request, OnDeleteProgress, token);
+        => SqlTableCleaner.ExecuteDeleteAsync(model, request, OnDeleteProgress, token);
 
+    /// <summary>Plans the whole run first (fails before touching the DB), then empties if asked and inserts</summary>
     private async Task FeedAsync(RunRequest request, CancellationToken token)
     {
+        // Pre-load existing parent key if requested
         var existingKeys = request.ExistingParentLinks.Any()
             ? await SqlExistingKeyReader.ReadAsync(model, request, token)
             : null;
@@ -90,11 +88,13 @@ internal sealed class RunCoordinator(FeederModel model)
         RowsToDelete = progress.RowsToDelete
     };
 
-    private void OnRowsWritten(int count) => _progress = _progress with
-    {
-        RowsInserted = _progress.RowsInserted + count
-    };
+    private void OnRowsWritten(int count)
+        => _progress = _progress with { RowsInserted = _progress.RowsInserted + count };
 
     private void Complete(RunStatus status, string error = null)
         => _progress = _progress with { Status = status, Error = error, CurrentTable = null };
+
+    public void Cancel()
+        => _cancellationToken.Cancel();
+
 }

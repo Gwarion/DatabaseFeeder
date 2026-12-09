@@ -6,12 +6,9 @@ namespace DatabaseFeeder.Backend.Model;
 
 internal sealed record FeederModel(IReadOnlyList<EntityMetadata> Entities, string ConnectionString)
 {
-    /// <summary>The database of the configured connection string, preselected in the UI.</summary>
     public string DefaultDatabase { get; } = new SqlConnectionStringBuilder(ConnectionString).InitialCatalog;
-
-    /// <summary>Set by EnableForeignKeyConstraints(): inserts check the constraints, so every foreign key must be linked.</summary>
     public bool EnforceForeignKeys { get; init; }
-
+    
     public static FeederModel FromContext(DbContext context, string connectionString = null)
     {
         return new
@@ -26,6 +23,10 @@ internal sealed record FeederModel(IReadOnlyList<EntityMetadata> Entities, strin
     public EntityMetadata GetEntity(string id)
         => Entities.Single(entity => entity.Id == id);
 
-    public string GetDatabaseConnectionString(string database)
-        => new SqlConnectionStringBuilder(ConnectionString) { InitialCatalog = database }.ConnectionString;
+    public async Task<SqlConnection> OpenConnectionAsync(string database, CancellationToken cancellationToken)
+    {
+        var connection = new SqlConnection(new SqlConnectionStringBuilder(ConnectionString) { InitialCatalog = database }.ConnectionString);
+        await connection.OpenAsync(cancellationToken);
+        return connection;
+    }
 }

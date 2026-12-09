@@ -63,7 +63,7 @@ builder.Services.AddDatabaseFeeder<YourContext>(feeder => feeder
 
 - The selector must be a direct property with its entity type written out (`(User u) => u.Email`), so the entity is inferred. The generator's return type is the property's type, so a mismatch does not compile.
 - Setting a generator again for the same entity and property replaces the earlier one.
-- `ValueContext` gives `Row`, `RowCount` and `Services` (your app's `IServiceProvider`). Use `Random.Shared` for random values.
+- `ValueContext` gives `Row` and `RowCount`. Use `Random.Shared` for random values.
 - A generator set on a derived entity wins over one set on its base class.
 - Primary keys and database-generated columns (identity, computed, rowversion) cannot have a generator; the feeder fails at startup if one does.
 - On a foreign key, the generator is used only when the run does not link that foreign key to a parent table; a linked foreign key always points at a generated parent. The UI shows **Custom** instead of **Random GUID** on such a property.

@@ -16,26 +16,26 @@ internal static class SqlExistingKeyReader
 
         var existingKeys = new Dictionary<string, Guid[]>();
 
-        await using var connection = new SqlConnection(model.GetDatabaseConnectionString(request.Database));
-        await connection.OpenAsync(cancellationToken);
+        await using var connection = await model.OpenConnectionAsync(request.Database, cancellationToken);
 
         foreach (var parent in parents)
         {
-            var keys = await ReadKeysAsync(connection, parent, cancellationToken);
+            var keys = await FetchAllExistingPrimaryKeyAsync(connection, parent, cancellationToken);
 
-            existingKeys[parent.Id] = keys.Length > 0
-                ? keys
-                : throw new InvalidOperationException($"{parent.Table} has no rows to reference. Feed it first, or select it and link it with another kind.");
+            if (keys.Length <= 0)
+                throw new InvalidOperationException($"{parent.Table} is empty. No value to pick from.");
+
+            existingKeys[parent.Id] = keys;
         }
 
         return existingKeys;
     }
 
-    private static async Task<Guid[]> ReadKeysAsync(SqlConnection connection, EntityMetadata parent, CancellationToken cancellationToken)
+    private static async Task<Guid[]> FetchAllExistingPrimaryKeyAsync(SqlConnection connection, EntityMetadata table, CancellationToken cancellationToken)
     {
-        var primaryKey = parent.Properties.Single(property => property.IsPrimaryKey);
+        var primaryKey = table.Properties.Single(property => property.IsPrimaryKey);
 
-        await using var command = new SqlCommand($"SELECT {SqlNames.Quote(primaryKey.Column)} FROM {parent.QualifiedName()};", connection) { CommandTimeout = 0 };
+        await using var command = new SqlCommand($"SELECT {SqlNames.Quote(primaryKey.Column)} FROM {table.QualifiedName()};", connection) { CommandTimeout = 0 };
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
 
         var keys = new List<Guid>();
@@ -43,6 +43,6 @@ internal static class SqlExistingKeyReader
         while (await reader.ReadAsync(cancellationToken))
             keys.Add(reader.GetGuid(0));
 
-        return [.. keys];
+        return keys.ToArray();
     }
 }

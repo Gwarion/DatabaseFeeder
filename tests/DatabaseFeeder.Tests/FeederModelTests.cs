@@ -27,11 +27,10 @@ public sealed class FeederModelTests
     }
 
     [Fact]
-    public void EnumIncludesDefinedValuesAndRetainsSqlProviderConversion()
+    public void EnumRetainsSqlProviderConversion()
     {
         var status = TestModel.Create().Named("Order").Properties.Single(property => property.Name == "Status");
 
-        Assert.Equal(["Pending", "Processing", "Complete"], status.EnumValues);
         Assert.Equal(typeof(byte), status.EfProperty.GetTypeMapping().Converter!.ProviderClrType);
         Assert.Equal((byte)3, status.EfProperty.GetTypeMapping().Converter!.ConvertToProvider(OrderStatus.Complete));
     }

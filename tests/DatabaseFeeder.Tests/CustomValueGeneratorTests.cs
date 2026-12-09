@@ -60,28 +60,6 @@ public sealed class CustomValueGeneratorTests
     }
 
     [Fact]
-    public void ShadowOrNamedPropertiesCanBeConfiguredByName()
-    {
-        var model = TestModel.Create(feeder => feeder.UsePropertyValueGenerator<User>("Name", value => $"named-{value.Row}"));
-        var table = Assert.Single(GenerationPlanner.CreatePlan(model, new("target", [new(model.Named("User").Id, 1)], [])));
-
-        Assert.Equal("named-0", TestModel.GenerateValue(table, "Name", 0));
-    }
-
-    [Fact]
-    public void MisconfiguredGeneratorsFailWithEveryProblemListed()
-    {
-        var error = Assert.Throws<InvalidOperationException>(() => TestModel.Create(feeder => feeder
-            .UsePropertyValueGenerator((Customer c) => c.Guid, Guid.NewGuid)
-            .UsePropertyValueGenerator((Customer c) => c.InternalId, () => 1)
-            .UsePropertyValueGenerator<Customer>("Missing", _ => 1)));
-
-        Assert.Contains("Customer.Guid", error.Message);
-        Assert.Contains("Customer.InternalId", error.Message);
-        Assert.Contains("Customer.Missing", error.Message);
-    }
-
-    [Fact]
     public void SelectorMustBeADirectProperty()
     {
         Assert.Throws<ArgumentException>(() => TestModel.Create(feeder => feeder

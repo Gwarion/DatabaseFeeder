@@ -1,7 +1,6 @@
 namespace DatabaseFeeder.DependencyInjection;
 
-/// <summary>What a custom value generator knows about the row being generated.</summary>
-/// <param name="Row">Index of the row in its table for this run, from 0. Handy for unique values.</param>
-/// <param name="RowCount">Number of rows generated for the table in this run.</param>
-/// <param name="Services">The host app's services, for generators that need something registered there.</param>
-public readonly record struct ValueContext(int Row, int RowCount, IServiceProvider Services);
+/// <summary>What a custom value generator knows about the row being generated</summary>
+/// <param name="Row">Index of the row in its table for this run, from 0</param>
+/// <param name="RowCount">Number of rows generated for the table in this run</param>
+public readonly record struct ValueContext(int Row, int RowCount);

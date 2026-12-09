@@ -15,12 +15,14 @@ internal sealed class GraphStore(IConfiguration configuration, IHostEnvironment 
     private readonly Lock _fileLock = new();
     private readonly string _path = Path.Combine(environment.ContentRootPath, configuration[FileSetting] ?? DefaultFile);
 
+    /// <summary>The saved graph JSON, null if none saved yet</summary>
     public string Load()
     {
         lock (_fileLock)
             return File.Exists(_path) ? File.ReadAllText(_path) : null;
     }
 
+    /// <summary>Overwrites the graph file with the UI graph</summary>
     public void Save(JsonElement graph)
     {
         lock (_fileLock)

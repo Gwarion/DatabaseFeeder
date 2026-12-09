@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 
 namespace DatabaseFeeder.Backend.Generation;
 
+/// <summary>Decides where each column value comes from and generates the built-in random values per CLR type</summary>
 internal static class ColumnValueGenerator
 {
     private const int MaxStringLength = 24;
@@ -20,8 +21,7 @@ internal static class ColumnValueGenerator
     private static readonly TimeSpan TimeOfDayRange = TimeSpan.FromDays(1);
 
     /// <summary>
-    /// Decides once per column where its values come from: the planned primary keys, the planned foreign keys,
-    /// the generator injected in AddDatabaseFeeder, or a built-in random value. The returned function gives the value of a row.
+    /// Decides once per column where its values come from
     /// </summary>
     public static Func<int, object> For(PropertyMetadata property, TablePlan table, bool foreignKeysEnforced = false)
     {
@@ -37,7 +37,7 @@ internal static class ColumnValueGenerator
         if (property.CustomGenerator is { } custom)
             return row => custom(row, table.RowCount);
 
-        // set nullable foreign key to null if the contraint is enforced and the parent table not selected
+        // set nullable foreign key to null if the constraint is enforced and the parent table was not selected
         if (foreignKeysEnforced && property.IsNullable && property.EfProperty.IsForeignKey())
             return _ => null;
 
@@ -46,6 +46,7 @@ internal static class ColumnValueGenerator
         return _ => random();
     }
 
+    /// <summary>Random value for the property CLR type, capped by its EF max length / precision</summary>
     private static Func<object> RandomGenerator(PropertyMetadata property)
     {
         var type = property.ClrType;
@@ -76,14 +77,9 @@ internal static class ColumnValueGenerator
 
     private static Func<object> RandomInteger(Type type)
     {
-        return () => Convert.ChangeType(Random.Shared.Next(IntegerUpperBound()), type);
-
-        int IntegerUpperBound() => Type.GetTypeCode(type) switch
-        {
-            TypeCode.SByte => sbyte.MaxValue + 1,
-            TypeCode.Byte => byte.MaxValue + 1,
-            _ => MaxInteger
-        };
+        //if type is byte or sbyte, use sbyte.MaxValue as max value to avoid overflow
+        var max = type == typeof(byte) || type == typeof(sbyte) ? sbyte.MaxValue : MaxInteger;
+        return () => Convert.ChangeType(Random.Shared.Next(max), type);
     }
 
     private static Func<object> RandomString(int length)

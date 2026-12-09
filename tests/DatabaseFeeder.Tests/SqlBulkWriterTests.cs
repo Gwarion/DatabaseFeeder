@@ -87,7 +87,7 @@ public sealed class SqlBulkWriterTests
 
         var emptyParent = await RunAsync(model, new(database.Name, [new(order.Id, 5)], relationships));
         Assert.Equal(RunStatus.Failed, emptyParent.Status);
-        Assert.Contains("Customers has no rows to reference", emptyParent.Error);
+        Assert.Contains("Customers is empty", emptyParent.Error);
 
         Assert.Equal(RunStatus.Completed, (await RunAsync(model, new(database.Name, [new(customer.Id, 3)], []))).Status);
         Assert.Equal(RunStatus.Completed, (await RunAsync(model, new(database.Name, [new(order.Id, 40)], relationships))).Status);
@@ -211,7 +211,7 @@ public sealed class SqlBulkWriterTests
 
         var progress = new List<DeleteProgress>();
         var request = new RunRequest(database.Name, [new(customer.Id, 0), new(order.Id, 0)], [], Mode: RunMode.Empty);
-        await SqlTableCleaner.DeleteAllRowsAsync(model, request, progress.Add, CancellationToken.None);
+        await SqlTableCleaner.ExecuteDeleteAsync(model, request, progress.Add, CancellationToken.None);
 
         Assert.Equal(0, await context.Customers.CountAsync());
         Assert.Equal(0, await context.Orders.CountAsync());
