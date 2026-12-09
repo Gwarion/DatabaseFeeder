@@ -53,17 +53,18 @@ export function renderConnections(svg, canvas, plan, focused, onSelect) {
 
   for (const edge of plan.relationships) {
     const parent = findEntity(plan, edge.parentEntity);
+    const child = findEntity(plan, edge.entity);
     const key = parent.properties.find(property => property.primaryKey && isGuid(property));
 
     const from = rowGeometry(canvas, edge.entity, edge.foreignKey);
-    const to = rowGeometry(canvas, edge.parentEntity, key.name);
+    const to = key && rowGeometry(canvas, edge.parentEntity, key.name);
     if (!from || !to) continue;
 
-    svg.append(createConnection(edge, parent, linkPath(from, to), isActive(plan, edge), focused === edge, onSelect));
+    svg.append(createConnection(edge, child, parent, linkPath(from, to), isActive(plan, edge), focused === edge, onSelect));
   }
 }
 
-function createConnection(edge, parent, d, active, focused, onSelect) {
+function createConnection(edge, child, parent, d, active, focused, onSelect) {
   const quantity = edge.kind === RelationshipKind.Quantity;
 
   const path = svgElement('path');
@@ -71,7 +72,7 @@ function createConnection(edge, parent, d, active, focused, onSelect) {
   path.setAttribute('class', `connection${active ? ' enabled' : ''}${quantity ? '' : ' reference'}${focused ? ' focused' : ''}`);
   path.setAttribute('tabindex', '0');
   path.setAttribute('role', 'button');
-  path.setAttribute('aria-label', `${edge.entity.split('.').at(-1)}.${edge.foreignKey} to ${parent.table}`);
+  path.setAttribute('aria-label', `${child.table}.${edge.foreignKey} to ${parent.table}`);
 
   path.addEventListener('click', () => onSelect(edge));
   path.addEventListener('keydown', event => {

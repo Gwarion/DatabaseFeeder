@@ -17,10 +17,25 @@ public sealed class GenerationPlannerTests
         var child = model.Named("Order");
 
         var plan = GenerationPlanner.CreatePlan(model, new("target", [new(child.Id, 999), new(parent.Id, 7)],
-            [new(child.Id, "CustomerId", parent.Id, RelationshipKind.Quantity)]));
+            [new(child.Id, "CustomerId", parent.Id, RelationshipKind.Quantity, 3, 3)]));
 
         Assert.Equal([parent.Id, child.Id], plan.Select(table => table.Entity.Id));
         Assert.Equal([7, 21], plan.Select(table => table.RowCount));
+    }
+
+    [Fact]
+    public void InvalidQuantityLinksFailWithTheTableName()
+    {
+        var parent = model.Named("Customer");
+        var child = model.Named("Order");
+
+        var reversed = Assert.Throws<InvalidOperationException>(() => GenerationPlanner.CreatePlan(model, new("target", [new(parent.Id, 2), new(child.Id, 1)],
+            [new(child.Id, "CustomerId", parent.Id, RelationshipKind.Quantity, 5, 2)])));
+        Assert.Equal("Orders.CustomerId : Min (5) is greater than Max (2)", reversed.Message);
+
+        var twice = Assert.Throws<InvalidOperationException>(() => GenerationPlanner.CreatePlan(model, new("target", [new(parent.Id, 2), new(child.Id, 1)],
+            [new(child.Id, "CustomerId", parent.Id, RelationshipKind.Quantity, 1, 1), new(child.Id, "CustomerId", parent.Id, RelationshipKind.Quantity, 1, 1)])));
+        Assert.Equal("Orders has 2 Quantity links, only one can set its row count", twice.Message);
     }
 
     [Fact]

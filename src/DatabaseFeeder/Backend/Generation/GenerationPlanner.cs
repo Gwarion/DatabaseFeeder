@@ -62,7 +62,13 @@ internal static class GenerationPlanner
     private static TablePlan PlanTable(EntityMetadata entity, int requestedRowCount, RelationshipRequest[] selectedRelationships, List<TablePlan> plan, IReadOnlyDictionary<string, Guid[]> existingKeys)
     {
         var parentRelationships = selectedRelationships.Where(relationship => relationship.Entity == entity.Id).ToArray();
-        var quantityRelationship = parentRelationships.SingleOrDefault(relationship => relationship.Kind == RelationshipKind.Quantity);
+        var quantityRelationships = parentRelationships.Where(relationship => relationship.Kind == RelationshipKind.Quantity).ToArray();
+
+        // only one link can decide the row count : prevent invalid graph loaded with json
+        if (quantityRelationships.Length > 1)
+            throw new InvalidOperationException($"{entity.Table} has {quantityRelationships.Length} Quantity links, only one can set its row count");
+
+        var quantityRelationship = quantityRelationships.SingleOrDefault();
 
         // Quantity link decides the row count : min-max children per owner row
         var table = quantityRelationship is null
@@ -91,6 +97,9 @@ internal static class GenerationPlanner
     /// <summary>Generates min-max child rows per owner row. Keeps the owner row of each child</summary>
     private static TablePlan PlanQuantityChildTable(EntityMetadata entity, RelationshipRequest quantityRelationship, TablePlan ownerTable)
     {
+        if (quantityRelationship.MinChildren > quantityRelationship.MaxChildren)
+            throw new InvalidOperationException($"{entity.Table}.{quantityRelationship.ForeignKey} : Min ({quantityRelationship.MinChildren}) is greater than Max ({quantityRelationship.MaxChildren})");
+
         List<int> ownerRows = [];
 
         for (var ownerRow = 0; ownerRow < ownerTable.RowCount; ownerRow++)
@@ -113,7 +122,7 @@ internal static class GenerationPlanner
         {
             // top of the Quantity chain reached without meeting the ancestor
             if (currentTable.OwnerTable is null)
-                throw new InvalidOperationException($"{childTable.Entity.Name} has no quantity ancestor {ancestorTable.Entity.Name}. Use a random reference instead.");
+                throw new InvalidOperationException($"{childTable.Entity.Name} has no quantity ancestor {ancestorTable.Entity.Name}. Use a random row link instead.");
 
             row = currentTable.OwnerRows[row];
             currentTable = currentTable.OwnerTable;

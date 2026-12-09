@@ -22,7 +22,7 @@ public sealed class SqlBulkWriterTests
         var order = model.Named("Order");
         var plan = GenerationPlanner.CreatePlan(model, new(database.Name, [
             new(order.Id, 1),
-            new(customer.Id, 1700)], [new(order.Id, "CustomerId", customer.Id, RelationshipKind.Quantity)]));
+            new(customer.Id, 1700)], [new(order.Id, "CustomerId", customer.Id, RelationshipKind.Quantity, 3, 3)]));
         long written = 0;
         await SqlTableWriter.WriteAsync(model, new(database.Name, [], []), plan, n => written += n, CancellationToken.None);
 
@@ -135,7 +135,7 @@ public sealed class SqlBulkWriterTests
         var model = FeederModel.FromContext(context, database.ConnectionString);
         var customer = model.Named("Customer");
         var order = model.Named("Order");
-        var relationships = new List<RelationshipRequest> { new(order.Id, "CustomerId", customer.Id, RelationshipKind.Quantity) };
+        var relationships = new List<RelationshipRequest> { new(order.Id, "CustomerId", customer.Id, RelationshipKind.Quantity, 3, 3) };
         await SqlTableWriter.WriteAsync(model, new(database.Name, [], []),
             GenerationPlanner.CreatePlan(model, new(database.Name, [new(customer.Id, 20), new(order.Id, 1)], relationships)), _ => { }, CancellationToken.None);
 
@@ -165,7 +165,7 @@ public sealed class SqlBulkWriterTests
         var customer = model.Named("Customer");
         var order = model.Named("Order");
         Assert.Equal(RunStatus.Completed, (await RunAsync(model, new(database.Name, [new(customer.Id, 2), new(order.Id, 1)],
-            [new(order.Id, "CustomerId", customer.Id, RelationshipKind.Quantity)]))).Status);
+            [new(order.Id, "CustomerId", customer.Id, RelationshipKind.Quantity, 3, 3)]))).Status);
 
         var emptied = await RunAsync(model, new(database.Name, [new(customer.Id, 1)], [], Mode: RunMode.Empty));
 
@@ -185,7 +185,7 @@ public sealed class SqlBulkWriterTests
         var customer = model.Named("Customer");
         var order = model.Named("Order");
         Assert.Equal(RunStatus.Completed, (await RunAsync(model, new(database.Name, [new(customer.Id, 4), new(order.Id, 1)],
-            [new(order.Id, "CustomerId", customer.Id, RelationshipKind.Quantity)]))).Status);
+            [new(order.Id, "CustomerId", customer.Id, RelationshipKind.Quantity, 3, 3)]))).Status);
         await context.Database.ExecuteSqlRawAsync("UPDATE sample.Customers SET FavoriteOrderId = (SELECT TOP 1 Guid FROM sample.Orders o WHERE o.CustomerId = Customers.Guid)");
         Assert.Equal(4, await context.Customers.CountAsync(c => c.FavoriteOrderId != null));
 
@@ -206,7 +206,7 @@ public sealed class SqlBulkWriterTests
         var customer = model.Named("Customer");
         var order = model.Named("Order");
         var plan = GenerationPlanner.CreatePlan(model, new(database.Name, [new(customer.Id, 10), new(order.Id, 1)],
-            [new(order.Id, "CustomerId", customer.Id, RelationshipKind.Quantity)]));
+            [new(order.Id, "CustomerId", customer.Id, RelationshipKind.Quantity, 3, 3)]));
         await SqlTableWriter.WriteAsync(model, new(database.Name, [], []), plan, _ => { }, CancellationToken.None);
 
         var progress = new List<DeleteProgress>();

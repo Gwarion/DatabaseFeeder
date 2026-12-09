@@ -23,8 +23,9 @@ internal sealed class RunCoordinator(FeederModel model)
 
             _cancellationToken = new();
 
-            _progress = new RunProgress(request.Mode)
+            _progress = new RunProgress
             {
+                GenerateAfterEmptying = request.Mode is RunMode.Generate && request.EmptyTablesFirst,
                 Phase = request.Mode is RunMode.Empty || request.EmptyTablesFirst
                     ? RunPhase.Deleting
                     : RunPhase.Inserting
@@ -45,8 +46,6 @@ internal sealed class RunCoordinator(FeederModel model)
     {
         try
         {
-            _progress = _progress with { Status = RunStatus.Running };
-
             await work();
 
             Complete(RunStatus.Completed);

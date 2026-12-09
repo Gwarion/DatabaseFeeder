@@ -3,9 +3,11 @@ using DatabaseFeeder.Backend.Enums;
 namespace DatabaseFeeder.Backend.Execution;
 
 ///<summary>Used to snapshot the current progress and returns it to the UI for the loader</summary>
-internal sealed record RunProgress(RunMode Mode)
+internal sealed record RunProgress
 {
-    public RunStatus Status { get; init; } = RunStatus.Queued;
+    /// <summary>Generate run with Empty tables first : the UI shows "then generate" while deleting</summary>
+    public bool GenerateAfterEmptying { get; init; }
+    public RunStatus Status { get; init; } = RunStatus.Running;
     public RunPhase Phase { get; init; }
     public string CurrentTable { get; init; }
     public long RowsDeleted { get; init; }

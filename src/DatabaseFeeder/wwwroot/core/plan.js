@@ -2,7 +2,7 @@
  * The plan being edited, with no DOM: selected tables and their row counts, card positions and relationships.
  * Also computes each table's row bounds, picks a new link's default kind, and builds the run request.
  */
-import { RelationshipKind, RelationshipLabel, RunMode, CardLayout, DEFAULT_ROW_COUNT, GUID_TYPE } from './constants.js';
+import { RelationshipKind, RelationshipText, RunMode, CardLayout, DEFAULT_ROW_COUNT, GUID_TYPE } from './constants.js';
 
 export function createPlan(model) {
   return {
@@ -30,6 +30,7 @@ export const relationshipOf = (plan, entityId, foreignKey) =>
   plan.relationships.find(edge => edge.entity === entityId && edge.foreignKey === foreignKey);
 export const selectedTables = plan => [...plan.tables].filter(([, table]) => table.selected);
 
+/** Same rule as RelationshipRequest.AppliesTo in the backend : keep both in sync. */
 export function isActive(plan, edge) {
   const parentSelected = plan.tables.get(edge.parentEntity).selected;
   const parentReady = edge.kind === RelationshipKind.Existing ? !parentSelected : parentSelected;
@@ -47,7 +48,7 @@ export function inactiveReason(plan, edge) {
 /** How a link picks its parent row, shared by the relationship list and the graph tooltip. */
 export const relationshipDetail = edge => edge.kind === RelationshipKind.Quantity
   ? `Generated parent · ${edge.minChildren}–${edge.maxChildren} children per row`
-  : RelationshipLabel[edge.kind];
+  : RelationshipText[edge.kind].label;
 
 const activeRelationships = plan => plan.relationships.filter(edge => isActive(plan, edge));
 export const quantityParent = (plan, id) =>

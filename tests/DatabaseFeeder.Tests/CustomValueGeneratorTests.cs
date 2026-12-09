@@ -54,7 +54,7 @@ public sealed class CustomValueGeneratorTests
         Assert.All(TestModel.GenerateGuidColumn(alone, "CustomerId"), key => Assert.Equal(known, key));
 
         var linked = GenerationPlanner.CreatePlan(model, new("target", [new(customer.Id, 2), new(order.Id, 1)],
-            [new(order.Id, "CustomerId", customer.Id, RelationshipKind.Quantity)]));
+            [new(order.Id, "CustomerId", customer.Id, RelationshipKind.Quantity, 3, 3)]));
         var customers = linked.Single(table => table.Entity.Id == customer.Id).PrimaryKeys;
         Assert.All(TestModel.GenerateGuidColumn(linked.Single(table => table.Entity.Id == order.Id), "CustomerId"), key => Assert.Contains(key, customers));
     }

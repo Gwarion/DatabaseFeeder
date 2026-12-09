@@ -53,6 +53,24 @@
   border-radius: 6px;
 }
 
+/* inactive link : soft yellow so it reads as "won't apply" without shouting */
+.relationship-editor.inactive {
+  background: #fffbeb;
+  box-shadow: inset 0 0 0 1px #f3e2a6;
+}
+
+.relationship-item.inactive small { color: #92670c; }
+
+/* why the link won't apply : set apart from the grey kind description */
+.inactive-reason {
+  padding: 6px 8px;
+  border-left: 3px solid #e0b84a;
+  border-radius: 3px;
+  background: #fef3c7;
+  color: #7a5308;
+  font-size: 12px;
+}
+
 .range-fields {
   display: grid;
   grid-template-columns: 1fr 1fr;

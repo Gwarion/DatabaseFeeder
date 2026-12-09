@@ -2,7 +2,7 @@
  * Shows the run's progress ring and texts, and tells the caller when the run has finished.
  * The ring follows the current phase: rows deleted while emptying, then rows inserted while generating.
  */
-import { RunMode, RunPhase, RunStatus } from '../core/constants.js';
+import { RunPhase, RunStatus } from '../core/constants.js';
 import { byId, formatNumber } from './controls.js';
 
 const PERCENT = 100;
@@ -37,7 +37,7 @@ export function renderRunProgress(run) {
 }
 
 function statusText(run, deleting, finished) {
-  if (finished || run.status === RunStatus.Queued) return capitalize(run.status);
+  if (finished) return capitalize(run.status);
   if (deleting) return 'Emptying tables';
   return 'Generating';
 }
@@ -46,6 +46,6 @@ function progressText(run, deleting, done, total) {
   if (!deleting) return `${formatNumber(done)} / ${formatNumber(total)} rows inserted`;
 
   const table = run.currentTable ? `${run.currentTable} · ` : '';
-  const next = run.mode === RunMode.Generate && run.status === RunStatus.Running ? ' · then generate' : '';
+  const next = run.generateAfterEmptying && run.status === RunStatus.Running ? ' · then generate' : '';
   return `${table}${formatNumber(done)} / ${formatNumber(total)} rows deleted${next}`;
 }

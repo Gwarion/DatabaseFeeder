@@ -61,9 +61,10 @@ function renderRelationshipList(plan, edges, selected, onEdge) {
 
   for (const relationship of edges) {
     const parentTable = findEntity(plan, relationship.parentEntity).table;
-    const state = isActive(plan, relationship) ? '' : ' · inactive';
+    const active = isActive(plan, relationship);
+    const state = active ? '' : ' · inactive';
 
-    const button = element('button', undefined, `relationship-item secondary${selected === relationship ? ' active' : ''}`);
+    const button = element('button', undefined, `relationship-item secondary${selected === relationship ? ' active' : ''}${active ? '' : ' inactive'}`);
     button.type = 'button';
     paintLink(button, hues.get(relationship.parentEntity));
 

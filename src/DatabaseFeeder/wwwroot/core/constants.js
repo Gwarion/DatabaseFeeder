@@ -4,14 +4,26 @@
  */
 export const RelationshipKind = { Quantity: 'quantity', Ancestor: 'ancestor', Random: 'random', Existing: 'existing' };
 
-export const RelationshipLabel = {
-  [RelationshipKind.Quantity]: 'Generated parent · children per row',
-  [RelationshipKind.Ancestor]: 'Generated parent · same ancestor',
-  [RelationshipKind.Random]: 'Generated parent · random row',
-  [RelationshipKind.Existing]: 'Existing parent · random row'
+export const RelationshipText = {
+  [RelationshipKind.Quantity]: {
+    label: 'Generated parent · children per row',
+    description: 'Each generated parent row gets between Minimum and Maximum rows of this table. This sets the table\'s row count.'
+  },
+  [RelationshipKind.Ancestor]: {
+    label: 'Generated parent · same ancestor',
+    description: 'Points to the row its quantity chain comes from, so ownership stays consistent (Computer.UserId follows Account.UserId).'
+  },
+  [RelationshipKind.Random]: {
+    label: 'Generated parent · random row',
+    description: 'Points to a random row generated for the parent in this run. This table keeps its own row count.'
+  },
+  [RelationshipKind.Existing]: {
+    label: 'Existing parent · random row',
+    description: 'Points to a random row already in the parent table. The parent is read from the database, not generated.'
+  }
 };
 
-export const RunStatus = { Queued: 'queued', Running: 'running', Completed: 'completed', Cancelled: 'cancelled', Failed: 'failed' };
+export const RunStatus = { Running: 'running', Completed: 'completed', Cancelled: 'cancelled', Failed: 'failed' };
 export const RunMode = { Generate: 'generate', Empty: 'empty' };
 export const RunPhase = { Deleting: 'deleting', Inserting: 'inserting' };
 
