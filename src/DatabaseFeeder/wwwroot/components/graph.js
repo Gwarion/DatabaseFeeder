@@ -188,11 +188,16 @@ export function createGraph(viewport, callbacks) {
       options = nextOptions;
 
       const hues = linkHues(plan);
+      // the other end of the selected link, from the open table's point of view
+      const edge = options.edge;
+      const linked = edge && (edge.entity === options.active ? edge.parentEntity : edge.entity);
+
       const cards = plan.entities.map(entity => createEntityCard({
         plan,
         entity,
         hues,
         active: options.active === entity.id,
+        linkedHue: linked === entity.id ? hues.get(edge.parentEntity) : undefined,
         onSelect: callbacks.onSelect,
         onOpen: callbacks.onOpen,
         onCount: callbacks.onCount

@@ -18,6 +18,12 @@
   outline-offset: 2px;
 }
 
+/* other table of the selected link : a dashed outline in the link's colour */
+.entity-card.linked-table {
+  outline: 2px dashed hsl(var(--link-hue) 50% 62%);
+  outline-offset: 2px;
+}
+
 .card-heading {
   display: flex;
   align-items: center;

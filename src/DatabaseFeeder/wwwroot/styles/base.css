@@ -9,7 +9,6 @@
   --border: #dce3ec;
   --muted: #64748b;
   --accent: #285bc2;
-  --link-line: #a3adbb;
   --link-line-strong: #64748b;
 }
 
@@ -76,7 +75,8 @@ input:disabled, select:disabled {
   color: var(--muted);
 }
 
-input[type=checkbox] {
+input[type=checkbox],
+input[type=radio] {
   width: 15px;
   height: 15px;
   min-height: 15px;
@@ -148,4 +148,11 @@ input[type=checkbox] {
   clip-path: inset(50%);
   white-space: nowrap;
   border: 0;
+}
+
+/* Save graph : brief green confirmation */
+button.saved {
+  color: #1f6b46;
+  background: #e7f6ee;
+  border-color: #9fd2b6;
 }

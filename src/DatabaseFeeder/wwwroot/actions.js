@@ -5,13 +5,16 @@
  */
 import { state } from './state.js';
 import { RelationshipKind, DEFAULT_CHILDREN_PER_PARENT } from './core/constants.js';
-import { createPlan, defaultKind, quantityParent } from './core/plan.js';
+import { createPlan, defaultKind, quantityParent, quantityChain, ancestorPath } from './core/plan.js';
 import { byId } from './components/controls.js';
 import { render, showError, resetGraphView } from './view.js';
 
+// a link shows on both of its tables : child or parent side
+const touches = (relationship, id) => relationship.entity === id || relationship.parentEntity === id;
+
 export function openTable(id) {
   state.active = id;
-  if (state.edge?.entity !== id) state.edge = null;
+  if (state.edge && !touches(state.edge, id)) state.edge = null;
   render();
 }
 
@@ -21,7 +24,8 @@ export function selectTable(id, selected) {
 }
 
 export function selectEdge(relationship) {
-  state.active = relationship.entity;
+  // keep the open table when the link touches it, otherwise open its child table
+  if (!touches(relationship, state.active)) state.active = relationship.entity;
   state.edge = relationship;
   render();
 }
@@ -29,6 +33,8 @@ export function selectEdge(relationship) {
 export function configureCount(id) {
   const parent = quantityParent(state.plan, id);
 
+  // the count belongs to this table : open it before selecting its Quantity link
+  state.active = id;
   if (parent) selectEdge(parent);
   else openTable(id);
 
@@ -38,19 +44,30 @@ export function configureCount(id) {
 }
 
 export function changeKind(relationship, kind) {
-  if (kind === RelationshipKind.Quantity && hasOtherQuantityParent(relationship)) {
-    showError('Only one relationship can control a table\'s quantity. Change the existing one first.');
-  } else {
-    relationship.kind = kind;
-    showError();
+  relationship.kind = kind;
+
+  // Quantity : this link takes the row count over from the table's other Quantity link
+  if (kind === RelationshipKind.Quantity) setQuantityLink(relationship);
+
+  // Ancestor : the link it follows must set the row count, so it becomes the Quantity link
+  const path = kind === RelationshipKind.Ancestor && ancestorPath(state.plan, relationship);
+  if (path) setQuantityLink(path);
+
+  // Ancestor links that lost their Quantity chain would fail the run : back to random
+  for (const link of state.plan.relationships.filter(item => item.entity === relationship.entity && item.kind === RelationshipKind.Ancestor)) {
+    if (!quantityChain(state.plan, link).includes(link.parentEntity)) link.kind = RelationshipKind.Random;
   }
 
   render();
 }
 
-function hasOtherQuantityParent(relationship) {
-  return state.plan.relationships.some(item =>
-    item !== relationship && item.entity === relationship.entity && item.kind === RelationshipKind.Quantity);
+/** Makes this link the table's only Quantity link : the previous one becomes random */
+function setQuantityLink(quantityLink) {
+  quantityLink.kind = RelationshipKind.Quantity;
+
+  for (const link of state.plan.relationships) {
+    if (link !== quantityLink && link.entity === quantityLink.entity && link.kind === RelationshipKind.Quantity) link.kind = RelationshipKind.Random;
+  }
 }
 
 export function connectForeignKey(entity, foreignKey, parentEntity) {
@@ -67,6 +84,10 @@ export function connectForeignKey(entity, foreignKey, parentEntity) {
   };
 
   state.plan.relationships = [...others, relationship];
+  // a new link is meant to be used : select both tables so it is active right away
+  // unselecting a table later keeps the link, it just becomes inactive
+  state.plan.tables.get(entity).selected = true;
+  state.plan.tables.get(parentEntity).selected = true;
   state.active = entity;
   state.edge = relationship;
 
@@ -76,6 +97,13 @@ export function connectForeignKey(entity, foreignKey, parentEntity) {
 
 export function removeRelationship(relationship) {
   state.plan.relationships = state.plan.relationships.filter(item => item !== relationship);
+  state.edge = null;
+  render();
+}
+
+/** Removes every link : tables keep their selection, row count and position */
+export function removeAllRelationships() {
+  state.plan.relationships = [];
   state.edge = null;
   render();
 }

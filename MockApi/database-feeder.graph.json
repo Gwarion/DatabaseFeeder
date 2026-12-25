@@ -1,0 +1,95 @@
+{
+  "tables": [
+    {
+      "entity": "MockApi.Infrastructure.Entities.Computer",
+      "selected": true,
+      "rowCount": 3000000,
+      "position": {
+        "x": 81.066650390625,
+        "y": 133.86666870117188
+      }
+    },
+    {
+      "entity": "MockApi.Infrastructure.Entities.ComputerModel",
+      "selected": false,
+      "rowCount": 1000,
+      "position": {
+        "x": 360.333251953125,
+        "y": 40.73332214355469
+      }
+    },
+    {
+      "entity": "MockApi.Infrastructure.Entities.Department",
+      "selected": false,
+      "rowCount": 1000,
+      "position": {
+        "x": 600,
+        "y": 40
+      }
+    },
+    {
+      "entity": "MockApi.Infrastructure.Entities.Desk",
+      "selected": false,
+      "rowCount": 1000,
+      "position": {
+        "x": 880,
+        "y": 40
+      }
+    },
+    {
+      "entity": "MockApi.Infrastructure.Entities.Installation",
+      "selected": false,
+      "rowCount": 1000,
+      "position": {
+        "x": 40,
+        "y": 340
+      }
+    },
+    {
+      "entity": "MockApi.Infrastructure.Entities.Software",
+      "selected": false,
+      "rowCount": 1000,
+      "position": {
+        "x": 312.6666259765625,
+        "y": 373.73333740234375
+      }
+    },
+    {
+      "entity": "MockApi.Infrastructure.Entities.User",
+      "selected": false,
+      "rowCount": 5,
+      "position": {
+        "x": 365.3331298828125,
+        "y": 198.4666748046875
+      }
+    },
+    {
+      "entity": "MockApi.Infrastructure.Entities.UserProfile",
+      "selected": false,
+      "rowCount": 1000,
+      "position": {
+        "x": 880,
+        "y": 340
+      }
+    },
+    {
+      "entity": "UserSoftwareLicense",
+      "selected": false,
+      "rowCount": 1000,
+      "position": {
+        "x": 40,
+        "y": 640
+      }
+    }
+  ],
+  "relationships": [
+    {
+      "entity": "MockApi.Infrastructure.Entities.Computer",
+      "foreignKey": "UserId",
+      "parentEntity": "MockApi.Infrastructure.Entities.User",
+      "kind": "quantity",
+      "minChildren": 3,
+      "maxChildren": 3
+    }
+  ]
+}

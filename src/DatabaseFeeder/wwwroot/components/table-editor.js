@@ -3,7 +3,7 @@
  * and the selected relationship's editor. Relationships are created by dragging GUIDs on the graph.
  */
 import { element, field, integerInput, formatBounds } from './controls.js';
-import { guidProperties, quantityParent, rowBounds, findEntity, isActive, isWritableForeignKey, relationshipDetail } from '../core/plan.js';
+import { guidProperties, isGuid, quantityParent, rowBounds, findEntity, isActive, isWritableForeignKey } from '../core/plan.js';
 import { linkHues, paintLink } from './link-colors.js';
 import { renderRelationshipEditor } from './relationship-editor.js';
 
@@ -22,15 +22,16 @@ export function renderTableEditor(container, plan, active, edge, callbacks) {
 
   renderRowCount(container, plan, active, callbacks.onChange);
 
-  const edges = plan.relationships.filter(relationship => relationship.entity === active);
+  // every link of the table, as child or as parent
+  const edges = plan.relationships.filter(relationship => relationship.entity === active || relationship.parentEntity === active);
   container.append(element('h3', 'Relationships', 'section-heading'));
-  container.append(renderRelationshipList(plan, edges, edge, callbacks.onEdge));
+  container.append(renderRelationshipList(plan, active, edges, edge, callbacks.onEdge));
 
   if (edge && edges.includes(edge)) renderRelationshipEditor(container, plan, edge, callbacks);
 
   if (!edges.length) {
     const hint = guidProperties(entity).some(isWritableForeignKey)
-      ? 'Drag a GUID column onto a parent\'s primary key in the graph to link it.'
+      ? 'Drag a GUID column onto another table\'s GUID in the graph to link them.'
       : 'This table has no GUID column to link.';
     container.append(element('p', hint, 'muted'));
   }
@@ -55,22 +56,28 @@ function renderRowCount(container, plan, active, onChange) {
   container.append(field(parent ? 'Root rows (quantity controlled)' : 'Root rows', count), preview);
 }
 
-function renderRelationshipList(plan, edges, selected, onEdge) {
+function renderRelationshipList(plan, active, edges, selected, onEdge) {
   const hues = linkHues(plan);
   const list = element('div', undefined, 'relationship-list');
 
   for (const relationship of edges) {
-    const parentTable = findEntity(plan, relationship.parentEntity).table;
-    const active = isActive(plan, relationship);
-    const state = active ? '' : ' · inactive';
+    const parent = findEntity(plan, relationship.parentEntity);
+    const parentKey = parent.properties.find(property => property.primaryKey && isGuid(property))?.name;
+    const childTable = findEntity(plan, relationship.entity).table;
+    const enabled = isActive(plan, relationship);
 
-    const button = element('button', undefined, `relationship-item secondary${selected === relationship ? ' active' : ''}${active ? '' : ' inactive'}`);
+    // the open table always comes first : its column, then the linked table's
+    const isChildSide = relationship.entity === active;
+    const [openTable, linkedTable] = isChildSide ? [childTable, parent.table] : [parent.table, childTable];
+    const [openKey, linkedKey] = isChildSide ? [relationship.foreignKey, parentKey] : [parentKey, relationship.foreignKey];
+
+    const button = element('button', undefined, `relationship-item secondary${selected === relationship ? ' active' : ''}${enabled ? '' : ' inactive'}`);
     button.type = 'button';
     paintLink(button, hues.get(relationship.parentEntity));
 
     button.append(
-      element('span', `${relationship.foreignKey} → ${parentTable}`),
-      element('small', `${relationshipDetail(relationship)}${state}`));
+      element('span', `${openTable} ↔ ${linkedTable}`),
+      element('small', `via ${openKey} ↔ ${linkedKey}`));
     button.addEventListener('click', () => onEdge(relationship));
 
     list.append(button);

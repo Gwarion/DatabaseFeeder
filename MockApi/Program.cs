@@ -8,7 +8,7 @@ builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 
 builder.Services.AddMockInfrastructure(builder.Configuration);
-// Every property keeps the feeder's random value unless a generator is set here. Primary keys and database-generated columns cannot have one.
+
 builder.Services.AddDatabaseFeeder<MockDbContext>(feeder => feeder
     .UsePropertyValueGenerator((User u) => u.FirstName, () => FirstNames[Random.Shared.Next(FirstNames.Length)])
     .UsePropertyValueGenerator((User u) => u.LastName, () => LastNames[Random.Shared.Next(LastNames.Length)])

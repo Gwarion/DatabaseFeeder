@@ -2,7 +2,7 @@
  * The plan being edited, with no DOM: selected tables and their row counts, card positions and relationships.
  * Also computes each table's row bounds, picks a new link's default kind, and builds the run request.
  */
-import { RelationshipKind, RelationshipText, RunMode, CardLayout, DEFAULT_ROW_COUNT, GUID_TYPE } from './constants.js';
+import { RelationshipKind, RelationshipLabel, RunMode, CardLayout, DEFAULT_ROW_COUNT, GUID_TYPE } from './constants.js';
 
 export function createPlan(model) {
   return {
@@ -48,7 +48,7 @@ export function inactiveReason(plan, edge) {
 /** How a link picks its parent row, shared by the relationship list and the graph tooltip. */
 export const relationshipDetail = edge => edge.kind === RelationshipKind.Quantity
   ? `Generated parent · ${edge.minChildren}–${edge.maxChildren} children per row`
-  : RelationshipText[edge.kind].label;
+  : RelationshipLabel[edge.kind];
 
 const activeRelationships = plan => plan.relationships.filter(edge => isActive(plan, edge));
 export const quantityParent = (plan, id) =>
@@ -70,6 +70,40 @@ function isQuantityAncestor(plan, entity, ancestor) {
     if (edge.parentEntity === ancestor) return true;
   }
   return false;
+}
+
+/** The other link that already sets this table's row count, if any : a table has only one. */
+export const otherQuantityLink = (plan, edge) => plan.relationships.find(item =>
+  item !== edge && item.entity === edge.entity && item.kind === RelationshipKind.Quantity);
+
+/**
+ * Tables above this one through Quantity links, nearest first, whether selected or not.
+ * Ancestor can only point to one of them.
+ */
+export function quantityChain(plan, edge) {
+  const chain = [];
+  const seen = new Set([edge.entity]);
+
+  for (let link = otherQuantityLink(plan, edge); link && !seen.has(link.parentEntity); link = otherQuantityLink(plan, { entity: link.parentEntity })) {
+    chain.push(link.parentEntity);
+    seen.add(link.parentEntity);
+  }
+
+  return chain;
+}
+
+/**
+ * The other link of this table that leads up to this link's parent, so Ancestor can follow it
+ * Desks.UserId → Users follows Desks.ComputerId → Computers when Computers is generated per Users row
+ * The current Quantity link wins, then the first link found
+ */
+export function ancestorPath(plan, edge) {
+  const candidates = plan.relationships
+    .filter(link => link !== edge && link.entity === edge.entity && link.kind !== RelationshipKind.Existing && link.parentEntity !== edge.parentEntity)
+    .sort((a, b) => (b.kind === RelationshipKind.Quantity) - (a.kind === RelationshipKind.Quantity));
+
+  return candidates.find(link =>
+    [link.parentEntity, ...quantityChain(plan, { entity: link.parentEntity })].includes(edge.parentEntity));
 }
 
 export function defaultKind(plan, entity, parentEntity) {

@@ -4,6 +4,7 @@
  */
 import { RelationshipKind, CardLayout } from '../core/constants.js';
 import { findEntity, isActive, isGuid, relationshipDetail } from '../core/plan.js';
+import { linkHues } from './link-colors.js';
 
 const svgNamespace = 'http://www.w3.org/2000/svg';
 const activatesOnKey = event => event.key === 'Enter' || event.key === ' ';
@@ -50,6 +51,7 @@ function curve(start, startDirection, end, endDirection) {
 
 export function renderConnections(svg, canvas, plan, focused, onSelect) {
   svg.replaceChildren();
+  const hues = linkHues(plan);
 
   for (const edge of plan.relationships) {
     const parent = findEntity(plan, edge.parentEntity);
@@ -60,7 +62,10 @@ export function renderConnections(svg, canvas, plan, focused, onSelect) {
     const to = key && rowGeometry(canvas, edge.parentEntity, key.name);
     if (!from || !to) continue;
 
-    svg.append(createConnection(edge, child, parent, linkPath(from, to), isActive(plan, edge), focused === edge, onSelect));
+    const path = createConnection(edge, child, parent, linkPath(from, to), isActive(plan, edge), focused === edge, onSelect);
+    // same hue as the relationship button and the linked GUID rows
+    path.style.setProperty('--link-hue', hues.get(edge.parentEntity));
+    svg.append(path);
   }
 }
 

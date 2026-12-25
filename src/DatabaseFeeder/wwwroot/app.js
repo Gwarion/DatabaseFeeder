@@ -4,7 +4,7 @@
  */
 import { state } from './state.js';
 import { get, put } from './core/api.js';
-import { ApiPath, GRAPH_DOWNLOAD_NAME, Zoom } from './core/constants.js';
+import { ApiPath, GRAPH_DOWNLOAD_NAME, SAVED_FEEDBACK_MS, Zoom } from './core/constants.js';
 import { createPlan, buildRequest } from './core/plan.js';
 import { toGraphFile, fromGraphFile } from './core/graph-file.js';
 import { byId, option, bindConfirmButton } from './components/controls.js';
@@ -43,12 +43,32 @@ async function loadDatabases() {
 }
 
 async function saveGraph() {
+  const button = byId('save');
+  button.disabled = true;
+
   try {
     await put(ApiPath.Graph, toGraphFile(state.plan));
     showError();
+    flashSaved(button);
   } catch (error) {
     showError(error.message);
+  } finally {
+    button.disabled = false;
   }
+}
+
+// short "Saved" feedback on the button, then back to its label
+function flashSaved(button) {
+  const label = button.dataset.label ??= button.textContent;
+
+  button.textContent = 'Saved ✓';
+  button.classList.add('saved');
+
+  clearTimeout(button.savedTimer);
+  button.savedTimer = setTimeout(() => {
+    button.textContent = label;
+    button.classList.remove('saved');
+  }, SAVED_FEEDBACK_MS);
 }
 
 async function importGraph(event) {
@@ -93,6 +113,7 @@ byId('zoom-in').addEventListener('click', () => graph.zoomBy(Zoom.Step));
 byId('zoom-out').addEventListener('click', () => graph.zoomBy(-Zoom.Step));
 byId('zoom-level').addEventListener('click', () => graph.resetView());
 bindConfirmButton(byId('reset'), 'Click again to reset', actions.resetSchema);
+bindConfirmButton(byId('remove-links'), 'Click again to remove', actions.removeAllRelationships);
 
 bindExecution(mode => buildRequest(state.plan, byId('database').value, byId('empty-first').checked, mode), setRunning, showError);
 
@@ -104,7 +125,7 @@ async function initialize() {
     actions.loadPlan(saved ? fromGraphFile(saved, state.model) : createPlan(state.model));
 
     byId('model-status').textContent = 'SQL Server';
-    for (const id of ['save', 'export', 'import', 'reset']) byId(id).disabled = false;
+    for (const id of ['save', 'export', 'import', 'reset', 'remove-links']) byId(id).disabled = false;
 
     await loadDatabases();
   } catch (error) {

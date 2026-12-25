@@ -17,6 +17,7 @@
 
   <ItemGroup>
     <None Include="init.sql" CopyToOutputDirectory="Never" />
+    <None Include="init-fk.sql" CopyToOutputDirectory="Never" />
   </ItemGroup>
 
 </Project>

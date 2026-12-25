@@ -53,6 +53,51 @@
   border-radius: 6px;
 }
 
+/* link type picker : one radio card per kind, grouped by where the parent rows come from */
+.kind-picker {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.kind-picker legend {
+  padding: 0;
+  margin-bottom: 4px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.kind-choice {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 7px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: white;
+  cursor: pointer;
+}
+
+.kind-choice input { margin-top: 1px; }
+.kind-choice.checked { border-color: #8ba9dc; background: #f3f7fe; }
+.kind-choice.disabled { cursor: default; opacity: .6; }
+
+.kind-body {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.kind-title { font-size: 12px; font-weight: 600; }
+.kind-text { font-size: 11px; color: var(--muted); line-height: 1.4; }
+.kind-hint { font-size: 11px; color: var(--accent); }
+.kind-blocked,
+.kind-warning { font-size: 11px; color: #92670c; }
+
 /* inactive link : soft yellow so it reads as "won't apply" without shouting */
 .relationship-editor.inactive {
   background: #fffbeb;
@@ -74,5 +119,6 @@
 .range-fields {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 8px;
+  gap: 6px;
+  margin-top: 4px;
 }

@@ -8,8 +8,17 @@ import { relationshipOf } from '../core/plan.js';
 export function linkHues(plan) {
   const parents = [...new Set(plan.relationships.map(edge => edge.parentEntity))];
 
-  return new Map(parents.map((parent, index) => [parent, (LinkHue.Start + index * LinkHue.Step) % 360]));
+  const hues = [];
+  for (let step = 0; hues.length < parents.length; step++) {
+    const hue = (LinkHue.Start + step * LinkHue.Step) % 360;
+    if (!isReddish(hue)) hues.push(hue);
+  }
+
+  return new Map(parents.map((parent, index) => [parent, hues[index]]));
 }
+
+// red reads as an error : those hues are skipped
+const isReddish = hue => hue >= LinkHue.RedFrom || hue < LinkHue.RedTo;
 
 export function propertyHue(plan, hues, entityId, property) {
   if (property.primaryKey) return hues.get(entityId);

@@ -6,10 +6,12 @@ import { element, formatBounds } from './controls.js';
 import { guidProperties, rowBounds, isWritableForeignKey, relationshipOf, isActive } from '../core/plan.js';
 import { propertyHue, paintLink } from './link-colors.js';
 
-export function createEntityCard({ plan, entity, hues, active, onSelect, onOpen, onCount }) {
+export function createEntityCard({ plan, entity, hues, active, linkedHue, onSelect, onOpen, onCount }) {
   const table = plan.tables.get(entity.id);
 
-  const card = element('article', undefined, `entity-card${table.selected ? ' selected' : ''}${active ? ' active' : ''}`);
+  const card = element('article', undefined, `entity-card${table.selected ? ' selected' : ''}${active ? ' active' : ''}${linkedHue !== undefined ? ' linked-table' : ''}`);
+  // other table of the selected link : outlined in the link's colour
+  if (linkedHue !== undefined) card.style.setProperty('--link-hue', linkedHue);
   card.dataset.entity = entity.id;
   card.style.left = `${table.position.x}px`;
   card.style.top = `${table.position.y}px`;

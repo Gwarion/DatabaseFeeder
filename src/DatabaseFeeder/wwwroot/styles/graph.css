@@ -1,6 +1,6 @@
 /*
  * The relationship graph: viewport, toolbar, zoom controls and the lines between cards.
- * Lines stay neutral grey; the linked GUID rows carry the colour.
+ * Each line takes the colour of its parent key, like the linked GUID rows and the relationship buttons.
  */
 
 .graph-panel {
@@ -39,8 +39,13 @@
   margin-left: 6px;
 }
 
-.reset-schema {
+.graph-actions {
+  display: flex;
+  gap: 6px;
   margin-left: auto;
+}
+
+.reset-schema {
   min-height: 26px;
   padding: 3px 10px;
   font-size: 11px;
@@ -126,7 +131,7 @@
 
 .connection {
   fill: none;
-  stroke: var(--link-line);
+  stroke: hsl(var(--link-hue) 50% 62%);
   stroke-width: 2;
   cursor: pointer;
   pointer-events: stroke;
@@ -138,7 +143,7 @@
 
 .connection:hover,
 .connection.focused {
-  stroke: var(--link-line-strong);
+  stroke: hsl(var(--link-hue) 55% 45%);
   stroke-width: 3;
   opacity: 1;
 }

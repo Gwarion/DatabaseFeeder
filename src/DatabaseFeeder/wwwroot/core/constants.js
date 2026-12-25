@@ -4,23 +4,12 @@
  */
 export const RelationshipKind = { Quantity: 'quantity', Ancestor: 'ancestor', Random: 'random', Existing: 'existing' };
 
-export const RelationshipText = {
-  [RelationshipKind.Quantity]: {
-    label: 'Generated parent · children per row',
-    description: 'Each generated parent row gets between Minimum and Maximum rows of this table. This sets the table\'s row count.'
-  },
-  [RelationshipKind.Ancestor]: {
-    label: 'Generated parent · same ancestor',
-    description: 'Points to the row its quantity chain comes from, so ownership stays consistent (Computer.UserId follows Account.UserId).'
-  },
-  [RelationshipKind.Random]: {
-    label: 'Generated parent · random row',
-    description: 'Points to a random row generated for the parent in this run. This table keeps its own row count.'
-  },
-  [RelationshipKind.Existing]: {
-    label: 'Existing parent · random row',
-    description: 'Points to a random row already in the parent table. The parent is read from the database, not generated.'
-  }
+/** Short name of each kind, for the relationship list and the graph tooltip. */
+export const RelationshipLabel = {
+  [RelationshipKind.Quantity]: 'Generated parent · children per row',
+  [RelationshipKind.Ancestor]: 'Generated parent · same as its chain',
+  [RelationshipKind.Random]: 'Generated parent · random row',
+  [RelationshipKind.Existing]: 'Existing parent · random row'
 };
 
 export const RunStatus = { Running: 'running', Completed: 'completed', Cancelled: 'cancelled', Failed: 'failed' };
@@ -41,6 +30,7 @@ export const DEFAULT_ROW_COUNT = 1000;
 export const DEFAULT_CHILDREN_PER_PARENT = 3;
 export const POLL_INTERVAL_MS = 1000;
 export const CONFIRM_MS = 3000;
+export const SAVED_FEEDBACK_MS = 1500;
 export const GUID_TYPE = 'Guid';
 
 export const CardLayout = {
@@ -55,4 +45,4 @@ export const CardLayout = {
 
 export const Zoom = { Min: 0.4, Max: 1.6, Step: 0.1, Default: 1 };
 
-export const LinkHue = { Start: 210, Step: 137.5 };
+export const LinkHue = { Start: 210, Step: 137.5, RedFrom: 345, RedTo: 15 };

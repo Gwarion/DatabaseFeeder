@@ -58,8 +58,11 @@
       <section class="panel graph-panel" aria-label="Relationship graph">
         <div class="graph-toolbar">
           <span>GUID relationships</span>
-          <span class="graph-legend"><i></i> Quantity <i class="reference-key"></i> Reference</span>
-          <button id="reset" type="button" class="secondary reset-schema" disabled title="Unselects every table, removes every link and restores the default layout">Reset schema</button>
+          <span class="graph-legend"><i></i> Determines row count <i class="reference-key"></i> Simple link</span>
+          <span class="graph-actions">
+            <button id="remove-links" type="button" class="secondary reset-schema" disabled title="Removes every link, keeps the tables and their positions">Remove all relations</button>
+            <button id="reset" type="button" class="secondary reset-schema" disabled title="Unselects every table, removes every link and restores the default layout">Reset schema</button>
+          </span>
         </div>
 
         <div class="graph-stage">
@@ -72,7 +75,7 @@
           </div>
         </div>
 
-        <div class="graph-hint">Drag a GUID onto another to link them, from either side · Drag background to pan · Check tables to generate</div>
+        <div class="graph-hint">Draw relationship from either side by connecting the relevant ids together</div>
       </section>
 
       <aside id="configuration" class="panel editor" aria-label="Table configuration"></aside>
