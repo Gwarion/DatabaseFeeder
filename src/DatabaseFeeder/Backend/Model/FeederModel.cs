@@ -17,7 +17,7 @@ internal sealed record FeederModel(IReadOnlyList<EntityMetadata> Entities, strin
             connectionString ?? context.Database.GetConnectionString()
         );
 
-        static bool IsTable(IEntityType entity) => entity.GetTableName() is not null && !entity.IsOwned();
+        static bool IsTable(IEntityType entity) => entity.GetTableName() is not null && !entity.IsOwned() && entity.FindPrimaryKey() is not null;
     }
 
     public EntityMetadata GetEntity(string id)

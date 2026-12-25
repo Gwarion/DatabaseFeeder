@@ -18,7 +18,7 @@ export function bindExecution(getRequest, setRunning, showError) {
         return;
       }
     } catch (error) {
-      showError(`${error.message} Retrying; the run may still be active.`);
+      showError({ message: `${error.message} Retrying; the run may still be active.` });
     }
 
     window.setTimeout(pollRun, POLL_INTERVAL_MS);
@@ -33,7 +33,7 @@ export function bindExecution(getRequest, setRunning, showError) {
       renderRunProgress(await post(ApiPath.Run, getRequest(mode)));
       pollRun();
     } catch (error) {
-      showError(error.message);
+      showError(error);
       setRunning(false);
     }
   }
@@ -48,7 +48,7 @@ export function bindExecution(getRequest, setRunning, showError) {
     try {
       await post(ApiPath.CancelRun);
     } catch (error) {
-      showError(error.message);
+      showError(error);
       byId('cancel').disabled = false;
     }
   });

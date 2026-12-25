@@ -31,7 +31,8 @@ internal static class ValueGeneratorBinder
                     continue;
                 }
 
-                properties.Add(property with { CustomGenerator = CreateCustomGenerator(entity, property, generator) });
+                // the generator replaces the SQL default if any, so the column is written by the feeder
+                properties.Add(property with { CustomGenerator = CreateCustomGenerator(entity, property, generator), IsDatabaseGenerated = false });
             }
 
             entities.Add(entity with { Properties = properties });
@@ -82,7 +83,7 @@ internal static class ValueGeneratorBinder
         if (targets.Any(property => property.IsPrimaryKey))
             return $"{name} cannot set custom generator for Primary Keys";
 
-        if (targets.Any(property => property.IsDatabaseGenerated))
+        if (targets.Any(property => property.IsDatabaseGenerated && !property.HasSqlDefault))
             return $"{name} cannot set custom generator on SQL Server generated columns";
 
         return null;

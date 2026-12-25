@@ -7,7 +7,7 @@ import { get, put } from './core/api.js';
 import { ApiPath, GRAPH_DOWNLOAD_NAME, SAVED_FEEDBACK_MS, Zoom } from './core/constants.js';
 import { createPlan, buildRequest } from './core/plan.js';
 import { toGraphFile, fromGraphFile } from './core/graph-file.js';
-import { byId, option, bindConfirmButton } from './components/controls.js';
+import { byId, option } from './components/controls.js';
 import { bindExecution } from './execution.js';
 import { initView, renderTables, updateSummary, showError } from './view.js';
 import * as actions from './actions.js';
@@ -35,7 +35,7 @@ async function loadDatabases() {
     select.disabled = false;
   } catch (error) {
     select.replaceChildren(option('Connection unavailable', ''));
-    showError(error.message);
+    showError(error);
   } finally {
     byId('refresh').disabled = false;
     updateSummary();
@@ -51,7 +51,7 @@ async function saveGraph() {
     showError();
     flashSaved(button);
   } catch (error) {
-    showError(error.message);
+    showError(error);
   } finally {
     button.disabled = false;
   }
@@ -77,7 +77,7 @@ async function importGraph(event) {
     actions.loadPlan(fromGraphFile(data, state.model));
     showError();
   } catch (error) {
-    showError(error.message);
+    showError(error);
   } finally {
     event.target.value = '';
   }
@@ -112,8 +112,8 @@ byId('graph-file').addEventListener('change', importGraph);
 byId('zoom-in').addEventListener('click', () => graph.zoomBy(Zoom.Step));
 byId('zoom-out').addEventListener('click', () => graph.zoomBy(-Zoom.Step));
 byId('zoom-level').addEventListener('click', () => graph.resetView());
-bindConfirmButton(byId('reset'), 'Click again to reset', actions.resetSchema);
-bindConfirmButton(byId('remove-links'), 'Click again to remove', actions.removeAllRelationships);
+byId('reset').addEventListener('click', actions.resetSchema);
+byId('remove-links').addEventListener('click', actions.removeAllRelationships);
 
 bindExecution(mode => buildRequest(state.plan, byId('database').value, byId('empty-first').checked, mode), setRunning, showError);
 
@@ -131,7 +131,7 @@ async function initialize() {
   } catch (error) {
     byId('model-status').textContent = 'Configuration required';
     byId('model-status').className = 'badge failed';
-    showError(error.message);
+    showError(error);
   }
 }
 

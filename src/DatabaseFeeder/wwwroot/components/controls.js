@@ -1,37 +1,20 @@
 /**
- * Small DOM helpers shared by the page: element and form field creation, number formatting,
- * and buttons that need a second click within a few seconds to confirm.
+ * Small DOM helpers shared by the page: element and form field creation, number formatting and error messages.
  */
-import { CONFIRM_MS } from '../core/constants.js';
-
 export const byId = id => document.getElementById(id);
 
-export function bindConfirmButton(button, armedLabel, onConfirm) {
-  const label = button.textContent;
-  let disarmTimer;
+/** Shows an error message, with its stack trace behind a Details toggle when there is one. No message hides it. */
+export function renderError(container, message, stackTrace) {
+  container.textContent = message ?? '';
+  container.hidden = !message;
 
-  const disarm = () => {
-    clearTimeout(disarmTimer);
-    button.textContent = label;
-    button.classList.remove('armed');
-    delete button.dataset.armed;
-  };
+  if (!stackTrace) return;
 
-  button.addEventListener('click', () => {
-    if (button.dataset.armed) {
-      disarm();
-      onConfirm();
-      return;
-    }
-
-    button.dataset.armed = 'true';
-    button.classList.add('armed');
-    button.textContent = armedLabel;
-    disarmTimer = setTimeout(disarm, CONFIRM_MS);
-  });
-
-  return disarm;
+  const details = element('details', undefined, 'error-details');
+  details.append(element('summary', 'Details'), element('pre', stackTrace));
+  container.append(details);
 }
+
 export const formatNumber = value => new Intl.NumberFormat().format(value);
 export const formatBounds = ({ min, max }) => min === max ? formatNumber(min) : `${formatNumber(min)}–${formatNumber(max)}`;
 

@@ -3,7 +3,7 @@
  * Every option is a card with a sentence with the real table names, and an option that can't apply says why instead of being pickable.
  */
 import { RelationshipKind } from '../core/constants.js';
-import { findEntity, inactiveReason, otherQuantityLink, ancestorPath } from '../core/plan.js';
+import { findEntity, inactiveReason, isSelfLink, otherQuantityLink, ancestorPath } from '../core/plan.js';
 import { element, integerInput } from './controls.js';
 
 const RangeFields = [
@@ -19,11 +19,14 @@ export function renderRelationshipEditor(container, plan, edge, callbacks) {
   // worded from the child side : the editor can be opened from either table
   picker.append(element('legend', `How each ${findEntity(plan, edge.entity).table} row picks its ${findEntity(plan, edge.parentEntity).table}`));
 
-  for (const choice of kindChoices(plan, edge)) picker.append(renderChoice(edge, choice, callbacks));
+  // a table linked to itself can only pick one of its own rows at random
+  const choices = kindChoices(plan, edge).filter(choice => !isSelfLink(edge) || choice.kind === RelationshipKind.Random);
 
-  editor.append(picker);
+  for (const choice of choices) picker.append(renderChoice(edge, choice, callbacks));
 
   if (reason) editor.append(element('p', reason, 'inactive-reason'));
+
+  editor.append(picker);
 
   const remove = element('button', 'Remove relationship', 'secondary danger');
   remove.type = 'button';

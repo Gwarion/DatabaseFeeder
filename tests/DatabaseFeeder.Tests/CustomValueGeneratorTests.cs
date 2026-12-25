@@ -2,8 +2,11 @@ using DatabaseFeeder.Backend.Enums;
 using DatabaseFeeder.Backend.Execution;
 using DatabaseFeeder.Backend.Generation;
 using DatabaseFeeder.Backend.Model;
+using DatabaseFeeder.DependencyInjection;
 using DatabaseFeeder.Tests.Fixtures;
 using DatabaseFeeder.Tests.Mock;
+using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
 
 namespace DatabaseFeeder.Tests;
 
@@ -57,6 +60,43 @@ public sealed class CustomValueGeneratorTests
             [new(order.Id, "CustomerId", customer.Id, RelationshipKind.Quantity, 3, 3)]));
         var customers = linked.Single(table => table.Entity.Id == customer.Id).PrimaryKeys;
         Assert.All(TestModel.GenerateGuidColumn(linked.Single(table => table.Entity.Id == order.Id), "CustomerId"), key => Assert.Contains(key, customers));
+    }
+
+    [Fact]
+    public void GeneratorReplacesASqlDefaultButNotAComputedColumn()
+    {
+        using var context = new BoundedContext();
+        var model = FeederModel.FromContext(context);
+        Assert.DoesNotContain(model.Entities.Single().WritableProperties, property => property.Name is "Active" or "UpdatedAt" or "Doubled");
+
+        var options = new DatabaseFeederOptions<BoundedContext>().UsePropertyValueGenerator((BoundedEntity e) => e.Active, value => value.Row % 2 == 0);
+        var writable = ValueGeneratorBinder.Bind(model, options.Generators).Entities.Single().WritableProperties.ToArray();
+        Assert.Contains(writable, property => property.Name == "Active");
+        Assert.DoesNotContain(writable, property => property.Name == "UpdatedAt");
+
+        var computed = new DatabaseFeederOptions<BoundedContext>().UsePropertyValueGenerator((BoundedEntity e) => e.Doubled, () => 1);
+        Assert.Throws<InvalidOperationException>(() => ValueGeneratorBinder.Bind(model, computed.Generators));
+    }
+
+    [SqlServerFact]
+    public async Task ColumnSizesAndSqlDefaultsAreAcceptedBySqlServer()
+    {
+        var name = "DatabaseFeederTests_" + Guid.NewGuid().ToString("N");
+        var connection = new SqlConnectionStringBuilder(Environment.GetEnvironmentVariable("FEEDER_TEST_CONNECTION_STRING")) { InitialCatalog = name }.ConnectionString;
+        await using var context = new BoundedContext(connection);
+        await context.Database.EnsureCreatedAsync();
+
+        try
+        {
+            var options = new DatabaseFeederOptions<BoundedContext>().UsePropertyValueGenerator((BoundedEntity e) => e.Active, value => value.Row % 2 == 0);
+            var model = ValueGeneratorBinder.Bind(FeederModel.FromContext(context, connection), options.Generators);
+            var plan = GenerationPlanner.CreatePlan(model, new(name, [new(model.Entities.Single().Id, 1000)], []));
+            await SqlTableWriter.WriteAsync(model, new(name, [], []), plan, _ => { }, CancellationToken.None);
+
+            Assert.Equal(500, await context.Set<BoundedEntity>().CountAsync(e => e.Active));
+            Assert.Equal(1000, await context.Set<BoundedEntity>().CountAsync(e => e.UpdatedAt > DateTime.UtcNow.AddHours(-1)));
+        }
+        finally { await context.Database.EnsureDeletedAsync(); }
     }
 
     [Fact]

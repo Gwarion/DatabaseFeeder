@@ -3,7 +3,7 @@
  * The ring follows the current phase: rows deleted while emptying, then rows inserted while generating.
  */
 import { RunPhase, RunStatus } from '../core/constants.js';
-import { byId, formatNumber } from './controls.js';
+import { byId, formatNumber, renderError } from './controls.js';
 
 const PERCENT = 100;
 const capitalize = text => text[0].toUpperCase() + text.slice(1);
@@ -30,8 +30,7 @@ export function renderRunProgress(run) {
   byId('run-status').textContent = statusText(run, deleting, finished);
   byId('progress-label').textContent = progressText(run, deleting, done, total);
 
-  byId('run-error').textContent = run.error ?? '';
-  byId('run-error').hidden = !run.error;
+  renderError(byId('run-error'), run.error, run.stackTrace);
 
   return finished;
 }

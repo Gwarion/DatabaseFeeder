@@ -17,7 +17,10 @@ internal static class SqlTableWriter
         await using var connection = await model.OpenConnectionAsync(request.Database, cancellationToken);
 
         foreach (var table in plan)
-            await WriteTableAsync(connection, table, model.EnforceForeignKeys, onRowsWritten, cancellationToken);
+        {
+            try { await WriteTableAsync(connection, table, model.EnforceForeignKeys, onRowsWritten, cancellationToken); }
+            catch (Exception exception) { throw new InvalidOperationException($"{table.Entity.Table} : {exception.Message}", exception); }
+        }
     }
 
     private static async Task WriteTableAsync(SqlConnection connection, TablePlan table, bool checkConstraints, Action<int> onRowsWritten, CancellationToken cancellationToken)

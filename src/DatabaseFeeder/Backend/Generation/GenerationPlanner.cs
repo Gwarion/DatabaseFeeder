@@ -29,9 +29,9 @@ internal static class GenerationPlanner
 
         return plan;
 
-        // Existing parents are read from DB, they are never planned
+        // Existing parents are read from DB, they are never planned. A self-link picks its keys in the table being planned
         bool AllParentsArePlanned(TableRequest table) => selectedRelationships
-            .Where(relationship => relationship.Entity == table.Entity && relationship.Kind != RelationshipKind.Existing)
+            .Where(relationship => relationship.Entity == table.Entity && relationship.Kind != RelationshipKind.Existing && !IsRandomSelfLink(relationship))
             .All(relationship => FindTablePlan(plan, relationship.ParentEntity) is not null);
     }
 
@@ -86,6 +86,7 @@ internal static class GenerationPlanner
         {
             RelationshipKind.Quantity => OwnerKeys(table, ParentTable(relationship)),
             RelationshipKind.Ancestor => AncestorKeys(table, ParentTable(relationship)),
+            RelationshipKind.Random when IsRandomSelfLink(relationship) => PickEarlierKeys(table.PrimaryKeys),
             RelationshipKind.Random => PickRandomKeys(ParentTable(relationship).PrimaryKeys, table.RowCount),
             RelationshipKind.Existing => PickRandomKeys(existingKeys[relationship.ParentEntity], table.RowCount),
             _ => throw new NotSupportedException($"Relationship kind {relationship.Kind} is not supported.")
@@ -150,4 +151,14 @@ internal static class GenerationPlanner
         .ToArray();
 
     private static Guid[] PickRandomKeys(Guid[] keys, int count) => Random.Shared.GetItems(keys, count);
+
+    /// <summary>Table references itself (Like a User has a ManagerId that is the id of another User)</summary>
+    private static bool IsRandomSelfLink(RelationshipRequest relationship)
+        => relationship.Kind == RelationshipKind.Random && relationship.Entity == relationship.ParentEntity;
+
+    /// <summary>Self-link : each row picks a row generated before it, so there is no loop and the parent is always inserted first. The first row points to itself</summary>
+    private static Guid[] PickEarlierKeys(Guid[] keys)
+        => Enumerable.Range(0, keys.Length)
+        .Select(row => keys[Random.Shared.Next(Math.Max(row, 1))])
+        .ToArray();
 }

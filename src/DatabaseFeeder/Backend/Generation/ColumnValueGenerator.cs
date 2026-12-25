@@ -46,7 +46,7 @@ internal static class ColumnValueGenerator
         return _ => random();
     }
 
-    /// <summary>Random value for the property CLR type, capped by its EF max length / precision</summary>
+    /// <summary>Random value for the property CLR type, capped by the size of its column</summary>
     private static Func<object> RandomGenerator(PropertyMetadata property)
     {
         var type = property.ClrType;
@@ -72,7 +72,7 @@ internal static class ColumnValueGenerator
 
         bool IsInteger() => Type.GetTypeCode(type) is >= TypeCode.SByte and <= TypeCode.UInt64;
 
-        int MaxLength(int cap) => Math.Min(property.EfProperty.GetMaxLength() ?? cap, cap);
+        int MaxLength(int cap) => Math.Min(property.EfProperty.GetRelationalTypeMapping().Size ?? cap, cap);
     }
 
     private static Func<object> RandomInteger(Type type)
@@ -96,8 +96,9 @@ internal static class ColumnValueGenerator
 
     private static Func<object> RandomDecimal(PropertyMetadata property)
     {
-        var precision = property.EfProperty.GetPrecision() ?? DefaultDecimalPrecision;
-        var scale = Math.Min(property.EfProperty.GetScale() ?? DefaultDecimalScale, MaxDecimalScale);
+        var column = property.EfProperty.GetRelationalTypeMapping();
+        var precision = column.Precision ?? DefaultDecimalPrecision;
+        var scale = Math.Min(column.Scale ?? DefaultDecimalScale, MaxDecimalScale);
         var magnitude = (decimal)Math.Pow(10, Math.Clamp(precision - scale, 0, MaxDecimalIntegerDigits));
 
         return () => decimal.Round((decimal)Random.Shared.NextDouble() * magnitude, scale, MidpointRounding.ToZero);

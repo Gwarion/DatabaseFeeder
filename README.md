@@ -66,6 +66,7 @@ builder.Services.AddDatabaseFeeder<YourContext>(feeder => feeder
 - `ValueContext` gives `Row` and `RowCount`. Use `Random.Shared` for random values.
 - A generator set on a derived entity wins over one set on its base class.
 - Primary keys and database-generated columns (identity, computed, rowversion) cannot have a generator; the feeder fails at startup if one does.
+- A column with a SQL default (`HasDefaultValue`, `HasDefaultValueSql`) keeps that default on every row, unless it has a generator.
 - On a foreign key, the generator is used only when the run does not link that foreign key to a parent table; a linked foreign key always points at a generated parent. The UI shows **Custom** instead of **Random GUID** on such a property.
 - Returning `null` for a non-nullable column fails the run with the property's name.
 
@@ -77,18 +78,18 @@ builder.Services.AddDatabaseFeeder<YourContext>(feeder => feeder
 4. Pick the kind of each relationship:
    - **Generated parent · children per row** (`quantity`): child rows are generated per parent row, between a minimum and a maximum. One per child table; it drives the child's row count.
    - **Generated parent · same ancestor** (`ancestor`): follows the quantity chain (Computer.UserId uses its Account's User).
-   - **Generated parent · random row** (`random`): picks any row generated in the same run for an independent table (OrderLine.ProductId picks a Product).
+   - **Generated parent · random row** (`random`): picks any row generated in the same run for an independent table (OrderLine.ProductId picks a Product). A table linked to itself (Users.ManagerId) only has this kind: each row picks a row generated before it, and the first row points to itself.
    - **Existing parent · random row** (`existing`): picks any row already in the parent table, which must not be selected for the run (feed `Orders` alone against your real `Customers`). The parent's keys are read once when the run starts (about 16 bytes per row); the run fails if the parent table is empty.
 5. Set row counts on root tables.
 6. **Save graph** once; it reloads on every start. **Export graph** and **Import graph** move a graph between machines.
 7. **Generate** and monitor the run. Cancellation retains completed inserts. Check **Empty tables first** to delete the selected tables' rows before inserting.
-8. **Empty tables** deletes every row of the selected tables without generating anything. It asks for a second click.
+8. **Empty tables** deletes every row of the selected tables without generating anything.
 
 While tables are emptied, the progress ring shows rows deleted out of the rows the tables held when the delete started (read from `sys.partitions`), then switches to rows inserted. Tables are emptied in batches of 50,000 rows, in the order they are selected. The delete always ignores foreign keys, even with `EnableForeignKeyConstraints()` (which only applies to the insert): the constraints pointing at the emptied tables are turned off (`NOCHECK`) for the delete and turned back on without checking the rows left behind, so they stay not trusted. Rows of unselected tables that pointed at deleted rows (`Departments.HeadUserId` → `Users`) are kept as they are, and `ON DELETE CASCADE` does not run. This needs `ALTER` permission on the referencing tables.
 
 Only relationships whose two tables are selected participate in a run, except **Existing parent · random row**, which applies only while its parent is unselected. With its parent unselected and no such link, a selected table uses its own row count and receives random GUID references. Ranges are inclusive, can include zero, and apply independently per parent; the UI previews bounds and the backend computes the exact run total.
 
-All writable columns are randomized unless a custom generator is configured. GUID keys are generated client-side; identity/computed columns remain database-generated. EF column mappings, inherited columns, enum values, and provider conversions are respected.
+All writable columns are randomized unless a custom generator is configured. Nullable columns are filled too: return `null` from a custom generator to leave some empty, for example `(User u) => u.Email, value => value.Row % 5 == 0 ? null : $"user{value.Row}@test.local"`. GUID keys are generated client-side; identity/computed columns remain database-generated. EF column mappings, inherited columns, enum values, and provider conversions are respected.
 
 Every key is generated with `Guid.NewGuid()` when a run starts, and every foreign key is picked from the parent's keys at the same time, so foreign keys always match generated parents without reading anything back. Everything stays in memory for the run: about 16 bytes per row and per foreign key column.
 
@@ -98,7 +99,7 @@ Every key is generated with `Guid.NewGuid()` when a run starts, and every foreig
 
 Bulk writes use table locks and 5,000-row batches without EF tracking. The feeder trusts the drawn graph and the database schema; a mismatch surfaces as the SQL Server or planning error in the run status. There is no retry or overall transaction: completed batches remain, and a failed/cancelled active batch may be partially written. Only the latest run is kept, in memory, for the UI to poll; one run at a time.
 
-Supported scope: one GUID primary key and one physical table per entity, acyclic relationships, one quantity-controlling parent per child, ancestor references along that quantity chain, random references to independent generated tables, and references to rows already in an unselected parent table. Mapped inheritance, owned graphs and table splitting are outside this scope.
+Supported scope: one GUID primary key and one physical table per entity (entities without a primary key are left out), acyclic relationships apart from a table linked to itself, one quantity-controlling parent per child, ancestor references along that quantity chain, random references to independent generated tables, and references to rows already in an unselected parent table. Mapped inheritance, owned graphs and table splitting are outside this scope.
 
 ## Verify
 

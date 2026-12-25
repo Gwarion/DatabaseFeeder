@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createPlan, rowBounds, buildRequest, defaultKind, isActive } from '../../src/DatabaseFeeder/wwwroot/core/plan.js';
+import { createPlan, rowBounds, buildRequest, defaultKind, isActive, ancestorPath } from '../../src/DatabaseFeeder/wwwroot/core/plan.js';
 import { toGraphFile, fromGraphFile } from '../../src/DatabaseFeeder/wwwroot/core/graph-file.js';
 import { RelationshipKind, RunMode } from '../../src/DatabaseFeeder/wwwroot/core/constants.js';
 
@@ -65,6 +65,23 @@ test('new connections default to quantity, then ancestor, then random', () => {
   plan.relationships = plan.relationships.slice(0, 2);
   assert.equal(defaultKind(plan, 'Product', 'User'), RelationshipKind.Quantity);
   assert.equal(defaultKind(plan, 'Computer', 'User'), RelationshipKind.Ancestor);
+  assert.equal(defaultKind(plan, 'Computer', 'Product'), RelationshipKind.Random);
+});
+
+test('a table linked to itself picks a random row and keeps its own row count', () => {
+  const plan = graph();
+  assert.equal(defaultKind(plan, 'User', 'User'), RelationshipKind.Random);
+
+  const self = { entity: 'Account', foreignKey: 'ParentId', parentEntity: 'Account', kind: RelationshipKind.Random };
+  plan.relationships.push(self);
+  assert.deepEqual(rowBounds(plan, 'Account'), { min: 1000, max: 1000 });
+  assert.equal(ancestorPath(plan, plan.relationships[0]), undefined);
+});
+
+test('circular quantity links do not hang the page', () => {
+  const plan = graph();
+  plan.relationships.push({ entity: 'User', foreignKey: 'AccountId', parentEntity: 'Account', kind: RelationshipKind.Quantity, minChildren: 1, maxChildren: 1 });
+  assert.deepEqual(rowBounds(plan, 'User'), { min: 1000, max: 1000 });
   assert.equal(defaultKind(plan, 'Computer', 'Product'), RelationshipKind.Random);
 });
 

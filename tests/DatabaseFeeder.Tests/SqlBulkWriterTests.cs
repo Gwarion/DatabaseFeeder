@@ -97,6 +97,22 @@ public sealed class SqlBulkWriterTests
         Assert.Equal(3, await context.Customers.CountAsync());
     }
 
+    [SqlServerFact]
+    public async Task SelfLinkSatisfiesTheForeignKeyAcrossBatches()
+    {
+        await using var database = new SqlTestDatabase();
+        await database.InitializeAsync();
+        var context = database.Context;
+        var model = FeederModel.FromContext(context, database.ConnectionString) with { EnforceForeignKeys = true };
+        var customer = model.Named("Customer");
+
+        var run = await RunAsync(model, new(database.Name, [new(customer.Id, 12_000)],
+            [new(customer.Id, "ReferredById", customer.Id, RelationshipKind.Random)]));
+
+        Assert.Equal(RunStatus.Completed, run.Status);
+        Assert.Equal(12_000, await context.Customers.Join(context.Customers, c => c.ReferredById, r => r.Guid, (c, r) => c.Guid).CountAsync());
+    }
+
     private static async Task<RunProgress> RunAsync(FeederModel model, RunRequest request)
     {
         var coordinator = new RunCoordinator(model);

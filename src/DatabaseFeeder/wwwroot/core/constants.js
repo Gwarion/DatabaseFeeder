@@ -29,7 +29,6 @@ export const GRAPH_DOWNLOAD_NAME = 'database-feeder.graph.json';
 export const DEFAULT_ROW_COUNT = 1000;
 export const DEFAULT_CHILDREN_PER_PARENT = 3;
 export const POLL_INTERVAL_MS = 1000;
-export const CONFIRM_MS = 3000;
 export const SAVED_FEEDBACK_MS = 1500;
 export const GUID_TYPE = 'Guid';
 

@@ -15,6 +15,7 @@ internal sealed record RunProgress
     public long RowsInserted { get; init; }
     public long RowsToInsert { get; init; }
     public string Error { get; init; }
+    public string StackTrace { get; init; }
 
     public bool IsFinished => Status is RunStatus.Completed or RunStatus.Cancelled or RunStatus.Failed;
 }

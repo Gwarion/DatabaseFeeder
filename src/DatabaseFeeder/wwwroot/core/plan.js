@@ -54,23 +54,31 @@ const activeRelationships = plan => plan.relationships.filter(edge => isActive(p
 export const quantityParent = (plan, id) =>
   activeRelationships(plan).find(edge => edge.entity === id && edge.kind === RelationshipKind.Quantity);
 
-export function rowBounds(plan, id) {
-  const table = plan.tables.get(id);
-  if (!table.selected) return { min: 0, max: 0 };
+/** Active Quantity links from this table up to its root table. Stops on a circular link, the backend reports it when the run starts. */
+function quantityLinks(plan, id) {
+  const links = [];
 
-  const edge = quantityParent(plan, id);
-  if (!edge) return { min: table.rowCount, max: table.rowCount };
-
-  const parent = rowBounds(plan, edge.parentEntity);
-  return { min: parent.min * edge.minChildren, max: parent.max * edge.maxChildren };
-}
-
-function isQuantityAncestor(plan, entity, ancestor) {
-  for (let edge = quantityParent(plan, entity); edge; edge = quantityParent(plan, edge.parentEntity)) {
-    if (edge.parentEntity === ancestor) return true;
+  for (let edge = quantityParent(plan, id); edge && !links.includes(edge); edge = quantityParent(plan, edge.parentEntity)) {
+    links.push(edge);
   }
-  return false;
+
+  return links;
 }
+
+export function rowBounds(plan, id) {
+  if (!plan.tables.get(id).selected) return { min: 0, max: 0 };
+
+  const links = quantityLinks(plan, id);
+  const { rowCount } = plan.tables.get(links.at(-1)?.parentEntity ?? id);
+
+  return {
+    min: links.reduce((rows, edge) => rows * edge.minChildren, rowCount),
+    max: links.reduce((rows, edge) => rows * edge.maxChildren, rowCount)
+  };
+}
+
+/** Link of a table to itself (Users.ManagerId → Users) : it can only pick a random row. */
+export const isSelfLink = edge => edge.entity === edge.parentEntity;
 
 /** The other link that already sets this table's row count, if any : a table has only one. */
 export const otherQuantityLink = (plan, edge) => plan.relationships.find(item =>
@@ -99,7 +107,7 @@ export function quantityChain(plan, edge) {
  */
 export function ancestorPath(plan, edge) {
   const candidates = plan.relationships
-    .filter(link => link !== edge && link.entity === edge.entity && link.kind !== RelationshipKind.Existing && link.parentEntity !== edge.parentEntity)
+    .filter(link => link !== edge && link.entity === edge.entity && !isSelfLink(link) && link.kind !== RelationshipKind.Existing && link.parentEntity !== edge.parentEntity)
     .sort((a, b) => (b.kind === RelationshipKind.Quantity) - (a.kind === RelationshipKind.Quantity));
 
   return candidates.find(link =>
@@ -107,10 +115,14 @@ export function ancestorPath(plan, edge) {
 }
 
 export function defaultKind(plan, entity, parentEntity) {
+  if (entity === parentEntity) return RelationshipKind.Random;
+
   const hasQuantityParent = plan.relationships.some(edge => edge.entity === entity && edge.kind === RelationshipKind.Quantity);
 
   if (!hasQuantityParent) return RelationshipKind.Quantity;
-  return isQuantityAncestor(plan, entity, parentEntity) ? RelationshipKind.Ancestor : RelationshipKind.Random;
+
+  const isAncestor = quantityLinks(plan, entity).some(edge => edge.parentEntity === parentEntity);
+  return isAncestor ? RelationshipKind.Ancestor : RelationshipKind.Random;
 }
 
 export function buildRequest(plan, database, emptyTablesFirst = false, mode = RunMode.Generate) {

@@ -1,4 +1,4 @@
-/** Calls the feeder API under api/. A failed call throws an Error carrying the ProblemDetails detail, ready to show to the user. */
+/** Calls the feeder API under api/. A failed call throws an Error carrying the ProblemDetails detail and stack trace, ready to show to the user. */
 import { ApiPath } from './constants.js';
 
 export const get = path => send(path);
@@ -14,6 +14,11 @@ async function send(path, { method = 'GET', body } = {}) {
   const content = await response.text();
   const data = content ? JSON.parse(content) : null;
 
-  if (!response.ok) throw new Error(data?.detail ?? `Request failed (${response.status}).`);
+  if (!response.ok) {
+    const error = new Error(data?.detail ?? `Request failed (${response.status}).`);
+    error.stackTrace = data?.stackTrace;
+    throw error;
+  }
+
   return data;
 }

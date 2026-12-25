@@ -51,7 +51,7 @@ internal sealed class RunCoordinator(FeederModel model)
             Complete(RunStatus.Completed);
         }
         catch (Exception) when (token.IsCancellationRequested) { Complete(RunStatus.Cancelled); }
-        catch (Exception exception) { Complete(RunStatus.Failed, exception.Message); }
+        catch (Exception exception) { Complete(RunStatus.Failed, exception); }
     }
 
     private Task EmptyAsync(RunRequest request, CancellationToken token)
@@ -90,8 +90,13 @@ internal sealed class RunCoordinator(FeederModel model)
     private void OnRowsWritten(int count)
         => _progress = _progress with { RowsInserted = _progress.RowsInserted + count };
 
-    private void Complete(RunStatus status, string error = null)
-        => _progress = _progress with { Status = status, Error = error, CurrentTable = null };
+    private void Complete(RunStatus status, Exception exception = null) => _progress = _progress with
+    {
+        Status = status,
+        Error = exception?.Message,
+        StackTrace = exception?.ToString(),
+        CurrentTable = null
+    };
 
     public void Cancel()
         => _cancellationToken.Cancel();

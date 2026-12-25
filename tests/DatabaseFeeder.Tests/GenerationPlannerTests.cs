@@ -64,6 +64,19 @@ public sealed class GenerationPlannerTests
     }
 
     [Fact]
+    public void SelfLinkPicksARowGeneratedBefore()
+    {
+        var customer = model.Named("Customer");
+
+        var table = Assert.Single(GenerationPlanner.CreatePlan(model, new("target", [new(customer.Id, 500)],
+            [new(customer.Id, "ReferredById", customer.Id, RelationshipKind.Random)])));
+
+        var referrers = table.ForeignKeys["ReferredById"].Select(key => Array.IndexOf(table.PrimaryKeys, key)).ToArray();
+        Assert.Equal(0, referrers[0]);
+        Assert.All(Enumerable.Range(1, 499), row => Assert.InRange(referrers[row], 0, row - 1));
+    }
+
+    [Fact]
     public void ExistingRowsLinkPicksFromTheExistingKeysOnlyWhileTheParentIsUnselected()
     {
         var parent = model.Named("Customer");

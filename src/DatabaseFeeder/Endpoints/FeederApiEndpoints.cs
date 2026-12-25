@@ -22,11 +22,14 @@ internal static class FeederApiEndpoints
 
     public static void MapFeederApi(this RouteGroupBuilder feeder)
     {
-        // any error is returned as ProblemDetails so the UI can show its message
+        // any error is returned as ProblemDetails so the UI can show its message and stack trace
         var api = feeder.MapGroup("/api").AddEndpointFilter(async (context, next) =>
         {
             try { return await next(context); }
-            catch (Exception exception) { return Results.Problem(exception.Message); }
+            catch (Exception exception)
+            {
+                return Results.Problem(exception.Message, extensions: new Dictionary<string, object> { ["stackTrace"] = exception.ToString() });
+            }
         });
 
         // what the UI needs to draw the graph

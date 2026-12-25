@@ -5,7 +5,7 @@
 import { state } from './state.js';
 import { Zoom } from './core/constants.js';
 import { selectedTables, rowBounds } from './core/plan.js';
-import { byId, formatBounds } from './components/controls.js';
+import { byId, formatBounds, renderError } from './components/controls.js';
 import { renderTableList } from './components/table-list.js';
 import { renderTableEditor, updateTablePreview } from './components/table-editor.js';
 import { createGraph } from './components/graph.js';
@@ -92,9 +92,9 @@ export function resetGraphView() {
   graph.resetView();
 }
 
-export function showError(message = '') {
-  byId('error').textContent = message;
-  byId('error').hidden = !message;
+/** Shows the error in the page banner, no error clears it */
+export function showError(error) {
+  renderError(byId('error'), error?.message, error?.stackTrace);
 }
 
 function showZoom(zoom) {

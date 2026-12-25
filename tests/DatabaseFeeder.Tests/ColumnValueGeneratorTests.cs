@@ -42,6 +42,8 @@ public sealed class ColumnValueGeneratorTests
             var amount = Assert.IsType<decimal>(TestModel.GenerateValue(table, "Amount", row));
             Assert.InRange(amount, 0m, 0.99m);
             Assert.Equal(amount, decimal.Round(amount, 2));
+            Assert.InRange(Assert.IsType<string>(TestModel.GenerateValue(table, "Code", row)).Length, 1, 10);
+            Assert.InRange(Assert.IsType<decimal>(TestModel.GenerateValue(table, "Rate", row)), 0m, 999.99m);
             Assert.True(Enum.IsDefined(Assert.IsType<OrderStatus>(TestModel.GenerateValue(table, "Status", row))));
         }
     }
